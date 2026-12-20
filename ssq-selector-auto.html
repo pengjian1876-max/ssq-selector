@@ -1,0 +1,3610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>双色球智能选号工具</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --primary: #e74c3c;
+    --primary-dark: #c0392b;
+    --primary-light: #ff6b6b;
+    --secondary: #2ecc71;
+    --bg: #f0f2f5;
+    --card-bg: #ffffff;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --border: #e0e0e0;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+    --radius: 12px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+    color: white;
+    padding: 20px 24px;
+    box-shadow: 0 4px 12px rgba(231,76,60,0.3);
+  }
+  .header-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .header h1 .icon { margin-right: 8px; }
+  .latest-draw {
+    background: rgba(255,255,255,0.15);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .latest-draw .label { opacity: 0.9; }
+  .latest-draw .period { font-weight: 700; font-size: 16px; }
+  .ball-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    color: white;
+  }
+  .ball-mini.front { background: #e74c3c; }
+  .ball-mini.back { background: #2ecc71; }
+
+  /* Data status indicator */
+  .data-status {
+    font-size: 11px;
+    color: var(--text-light);
+    padding: 3px 10px;
+    border-radius: 10px;
+    background: #f0f9ff;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .data-status:hover { background: #dbeafe; }
+  .data-status.loading { color: #2563eb; animation: pulse 1.5s infinite; }
+  .data-status.cached { color: #d97706; background: #fffbeb; }
+  .data-status.fallback { color: #dc2626; background: #fef2f2; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* Tabs */
+  .tabs {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px 24px 0;
+    display: flex;
+    gap: 4px;
+  }
+  .tab-btn {
+    padding: 10px 24px;
+    border: none;
+    background: transparent;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-light);
+    cursor: pointer;
+    border-radius: 8px 8px 0 0;
+    transition: all 0.2s;
+    position: relative;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab-btn:hover { color: var(--primary); background: rgba(231,76,60,0.05); }
+  .tab-btn.active {
+    color: var(--primary);
+    background: var(--card-bg);
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.05);
+  }
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 40px; height: 3px;
+    background: var(--primary);
+    border-radius: 3px 3px 0 0;
+  }
+
+  /* Main content */
+  .main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px 40px;
+  }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: #fff3e0;
+    color: #e67e22;
+  }
+
+  /* Mode selector */
+  .mode-selector {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .mode-btn {
+    padding: 10px 20px;
+    border: 2px solid var(--border);
+    background: white;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-light);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .mode-btn.active {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: white;
+  }
+  .mode-desc {
+    font-size: 13px;
+    color: var(--text-light);
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    background: #fff8f7;
+    border-radius: 8px;
+    border-left: 3px solid var(--primary);
+  }
+
+  /* Compound config */
+  .compound-config {
+    background: #fef9f0;
+    border: 1px solid #f0d89d;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .config-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .config-group {
+    flex: 1;
+    min-width: 200px;
+  }
+  .config-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    display: block;
+    margin-bottom: 8px;
+  }
+  .config-label .config-num {
+    color: var(--primary);
+    font-size: 18px;
+  }
+  .config-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .config-btn {
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-light);
+    cursor: pointer;
+    transition: all 0.15s;
+    min-width: 28px;
+    min-height: 28px;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .config-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .config-btn.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary-dark);
+  }
+  .config-preview {
+    font-size: 14px;
+    color: var(--text-light);
+    padding-top: 8px;
+    border-top: 1px solid #f0d89d;
+  }
+  .config-cost {
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  /* Number grid */
+  .area-label {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .area-label .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .area-label.front .tag { background: #ffeaea; color: #e74c3c; }
+  .area-label.back .tag { background: #e8f8f0; color: #27ae60; }
+
+  .number-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .number-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .number-ball {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: white;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    user-select: none;
+    position: relative;
+  }
+  .number-cell:hover .number-ball {
+    transform: scale(1.1);
+    border-color: var(--primary);
+  }
+  .number-ball.selected.front {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary-dark);
+    transform: scale(1.05);
+  }
+  .number-ball.selected.back {
+    background: var(--secondary);
+    color: white;
+    border-color: #27ae60;
+    transform: scale(1.05);
+  }
+  .number-ball .freq-tag {
+    position: absolute;
+    top: -4px; right: -4px;
+    font-size: 9px;
+    background: #3498db;
+    color: white;
+    border-radius: 6px;
+    padding: 0 4px;
+    font-weight: 600;
+    line-height: 14px;
+    display: none;
+  }
+  .number-ball.show-freq .freq-tag { display: block; }
+  .missing-label {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #95a5a6;
+    white-space: nowrap;
+  }
+  .missing-label.mid { color: #7f8c8d; }
+  .missing-label.high { color: #e67e22; }
+  .missing-label.vhigh { color: #e74c3c; }
+
+  /* Selection info bar */
+  .sel-info-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sel-info-bar .info-item {
+    font-size: 14px;
+  }
+  .sel-info-bar .info-item .num {
+    font-weight: 700;
+    color: var(--primary);
+    font-size: 18px;
+  }
+  .sel-info-bar .info-item.back .num { color: var(--secondary); }
+  /* 倍投选项样式 */
+  .multiplier-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .multiplier-select {
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--primary);
+    background: white;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .multiplier-select:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(231,76,60,0.2);
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-secondary { background: #ecf0f1; color: var(--text); }
+  .btn-secondary:hover { background: #dfe6e9; }
+  .btn-success { background: var(--secondary); color: white; }
+  .btn-success:hover { background: #27ae60; }
+  .btn-outline {
+    background: white;
+    border: 2px solid var(--border);
+    color: var(--text);
+  }
+  .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Results display */
+  .results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .result-item {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+  .result-item:hover { box-shadow: var(--shadow); }
+  .result-item .idx {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-light);
+    min-width: 30px;
+  }
+  .result-item .balls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .ball {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 700;
+    color: white;
+  }
+  .ball.front { background: var(--primary); }
+  .ball.back { background: var(--secondary); }
+  /* 胆拖选号样式 */
+  .number-ball.dan,
+  .ball.dan {
+    background: #e74c3c !important;
+    border: 3px solid #c0392b !important;
+    box-shadow: 0 0 8px rgba(231,76,60,0.6) !important;
+    color: white !important;
+    transform: scale(1.05);
+  }
+  .number-ball.tuo,
+  .ball.tuo {
+    background: #f39c12 !important;
+    border: 3px solid #e67e22 !important;
+    color: white !important;
+    transform: scale(1.05);
+  }
+  .number-ball.dan-back,
+  .ball.dan-back {
+    background: #2ecc71 !important;
+    border: 3px solid #27ae60 !important;
+    box-shadow: 0 0 8px rgba(46,204,113,0.6) !important;
+    color: white !important;
+    transform: scale(1.05);
+  }
+  .number-ball.tuo-back,
+  .ball.tuo-back {
+    background: #1abc9c !important;
+    border: 3px solid #16a085 !important;
+    color: white !important;
+    transform: scale(1.05);
+  }
+  /* 胆拖模式下禁用状态（已被选为胆码/拖码） */
+  .number-ball.disabled {
+    opacity: 0.3;
+    pointer-events: none;
+    transform: none !important;
+  }
+  .dan-label, .tuo-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: white;
+    margin-top: 2px;
+  }
+  .ball-sep {
+    width: 2px; height: 24px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+  .result-item .del-btn {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: #e74c3c;
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background 0.2s;
+  }
+  .result-item .del-btn:hover { background: #ffeaea; }
+  .result-item .cost {
+    font-size: 13px;
+    color: var(--text-light);
+    margin-left: auto;
+  }
+  .result-item .cost .amount { color: var(--primary); font-weight: 700; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px;
+    color: var(--text-light);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+  /* Dantuo config */
+  .dantuo-config {
+    background: #f0f8ff;
+    border: 1px solid #b3d9ff;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .dantuo-grid-wrap {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed #d0e4f7;
+  }
+  .dantuo-grid-wrap:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .dantuo-grid-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .dantuo-hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-light);
+  }
+  .dantuo-count {
+    display: inline-block;
+    min-width: 20px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 0 2px;
+  }
+  .dantuo-config .number-grid {
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: 4px;
+  }
+  .dantuo-config .number-ball {
+    font-size: 13px;
+    border-width: 2px;
+  }
+
+  /* Total bar */
+  .total-bar {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    border-top: 2px solid var(--border);
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 0 0 var(--radius) var(--radius);
+    box-shadow: 0 -4px 12px rgba(0,0,0,0.05);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .total-bar .total-cost {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .total-bar .total-cost .amount { color: var(--primary); font-size: 28px; }
+
+  /* Trend Analysis */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .stat-card .title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--text);
+  }
+  .hot-cold-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hot-cold-list .ball-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    color: white;
+    position: relative;
+  }
+  .hot-cold-list .ball-sm.hot { background: var(--primary); }
+  .hot-cold-list .ball-sm.cold { background: #3498db; }
+  .hot-cold-list .ball-sm.warm { background: #f39c12; }
+  .hot-cold-list .ball-sm.back { background: var(--secondary); }
+
+  .freq-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .freq-table th, .freq-table td {
+    padding: 6px 8px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .freq-table th {
+    background: #f0f2f5;
+    font-weight: 700;
+  }
+  .freq-table .num-cell {
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .freq-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--primary);
+    display: inline-block;
+    vertical-align: middle;
+    min-width: 4px;
+  }
+  .freq-bar.back { background: var(--secondary); }
+
+  .trend-period-selector {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .trend-period-selector .btn {
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+
+  /* History table */
+  .history-toolbar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .history-toolbar input {
+    padding: 8px 12px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    flex: 1;
+    min-width: 180px;
+  }
+  .history-toolbar input:focus { border-color: var(--primary); }
+
+  .history-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    min-width: 600px;
+  }
+  .history-table th {
+    background: #f0f2f5;
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .history-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-table tr:hover { background: #fafbfc; }
+  .history-table .period-cell { font-weight: 700; }
+  .history-table .balls-cell { display: flex; gap: 4px; align-items: center; }
+  .history-table .ball-xs {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    color: white;
+  }
+  .history-table .ball-xs.front { background: var(--primary); }
+  .history-table .ball-xs.back { background: var(--secondary); }
+  .history-table .sep-xs { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+  .pagination {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .pagination button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .pagination button:hover { border-color: var(--primary); color: var(--primary); }
+  .pagination button.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+  .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Smart gen panel */
+  .smart-panel {
+    background: linear-gradient(135deg, #fffbf0 0%, #fff5e6 100%);
+    border: 1px solid #ffe0b2;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .smart-panel .title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: #e65100;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .smart-options {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .smart-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .smart-option input[type="checkbox"] {
+    width: 16px; height: 16px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .smart-option select {
+    padding: 4px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* Trend chart */
+  .trend-chart {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 0;
+  }
+  .trend-chart-inner {
+    display: flex;
+    gap: 4px;
+    min-width: max-content;
+    align-items: flex-end;
+  }
+  .trend-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 36px;
+  }
+  .trend-bar {
+    width: 24px;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.3s;
+    min-height: 4px;
+  }
+  .trend-bar.front { background: var(--primary); }
+  .trend-bar.back { background: var(--secondary); }
+  .trend-bar-label {
+    font-size: 10px;
+    color: var(--text-light);
+    font-weight: 600;
+  }
+
+  /* Missing analysis */
+  .missing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 8px;
+  }
+  .missing-item {
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 8px;
+    background: #f8f9fa;
+    border: 1px solid var(--border);
+  }
+  .missing-item .num {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .missing-item .num.front { color: var(--primary); }
+  .missing-item .num.back { color: var(--secondary); }
+  .missing-item .missing {
+    font-size: 11px;
+    color: var(--text-light);
+  }
+  .missing-item .missing .val {
+    font-weight: 700;
+    color: #e67e22;
+  }
+  .missing-item.hot {
+    background: #ffeaea;
+    border-color: #ffcdd2;
+  }
+
+  /* Disclaimer */
+  .disclaimer {
+    text-align: center;
+    padding: 16px;
+    font-size: 12px;
+    color: var(--text-light);
+    line-height: 1.6;
+  }
+
+  /* My Picks Tab */
+  .mypicks-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px;
+  }
+  .mypicks-summary-item {
+    text-align: center;
+    padding: 16px 12px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .mypicks-summary-label {
+    font-size: 12px;
+    color: var(--text-light);
+    margin-bottom: 6px;
+  }
+  .mypicks-summary-val {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .mypicks-summary-unit {
+    font-size: 11px;
+    color: var(--text-light);
+  }
+  .mypicks-item {
+    background: #f8f9fa;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 12px;
+    transition: all 0.2s;
+  }
+  .mypicks-item:hover { box-shadow: var(--shadow); }
+  .mypicks-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .mypicks-item-date {
+    font-size: 13px;
+    color: var(--text-light);
+  }
+  .mypicks-item-issue {
+    font-size: 12px;
+    color: #3498db;
+    font-weight: 600;
+  }
+  .mypicks-item-balls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .mypicks-item-info {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-light);
+  }
+  .mypicks-item-info span { font-weight: 700; color: var(--text); }
+  .mypicks-issue-header {
+    background: linear-gradient(135deg, #e8f4fd, #dbeafe);
+    border: 1px solid #93c5fd;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .mypicks-issue-header:first-child { margin-top: 0; }
+  .mypicks-issue-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e40af;
+  }
+  .mypicks-prize {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .mypicks-prize.win-big {
+    background: linear-gradient(135deg, #fff5e6, #ffe0b2);
+    border: 1px solid #ffcc80;
+    color: #e65100;
+  }
+  .mypicks-prize.win-mid {
+    background: #fffbf0;
+    border: 1px solid #ffe082;
+    color: #e67e22;
+  }
+  .mypicks-prize.win-small {
+    background: #f0fff4;
+    border: 1px solid #c6f6d5;
+    color: #27ae60;
+  }
+  .mypicks-prize.no-win {
+    background: #fafafa;
+    border: 1px solid #e0e0e0;
+    color: var(--text-light);
+  }
+  .mypicks-prize .prize-amount {
+    font-size: 18px;
+    margin-left: auto;
+  }
+  .mypicks-delete {
+    background: none;
+    border: none;
+    color: #e74c3c;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    margin-left: auto;
+  }
+  .mypicks-delete:hover { background: #ffeaea; }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+
+  /* ========== Responsive: Tablet / Small Screen ========== */
+  @media (max-width: 768px) {
+    .header { padding: 14px 16px; }
+    .header h1 { font-size: 17px; }
+    .header-inner { gap: 8px; }
+    .latest-draw { padding: 6px 12px; font-size: 12px; }
+    .latest-draw .period { font-size: 14px; }
+    .ball-mini { width: 24px; height: 24px; font-size: 11px; }
+
+    .tabs { padding: 12px 12px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 2px; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn { padding: 8px 16px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+
+    .main { padding: 0 12px 32px; }
+    .card { padding: 16px; margin-bottom: 12px; }
+    .card-title { font-size: 15px; margin-bottom: 12px; }
+
+    .mode-btn { padding: 8px 14px; font-size: 13px; }
+    .mode-desc { font-size: 12px; padding: 8px 12px; }
+
+    .config-row { flex-direction: column; gap: 12px; }
+    .config-group { min-width: auto; }
+
+    .number-grid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; }
+    .number-ball { font-size: 14px; }
+    .missing-label { font-size: 9px; }
+
+    .sel-info-bar { padding: 10px 12px; }
+    .sel-info-bar .info-item { font-size: 13px; }
+    .sel-info-bar .info-item .num { font-size: 16px; }
+
+    .btn { padding: 8px 14px; font-size: 13px; }
+    .btn-row { gap: 6px; }
+
+    .smart-options { flex-direction: column; gap: 10px; align-items: flex-start; }
+
+    .stat-grid { grid-template-columns: 1fr; gap: 12px; }
+    .mypicks-summary { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .mypicks-summary-val { font-size: 24px; }
+
+    .result-item { padding: 12px; }
+    .ball { width: 32px; height: 32px; font-size: 13px; }
+    .total-bar { position: static; padding: 12px 16px; }
+    .total-bar .total-cost { font-size: 16px; }
+    .total-bar .total-cost .amount { font-size: 22px; }
+
+    .history-toolbar { flex-direction: column; gap: 8px; }
+    .history-toolbar input { min-width: auto; width: 100%; }
+    .history-table { font-size: 13px; }
+    .history-table th, .history-table td { padding: 8px 10px; }
+    .history-table .ball-xs { width: 24px; height: 24px; font-size: 11px; }
+
+    .disclaimer { padding: 12px; font-size: 11px; }
+  }
+
+  /* ========== Responsive: Mobile Phone ========== */
+  @media (max-width: 480px) {
+    .header { padding: 12px; }
+    .header h1 { font-size: 15px; }
+    .latest-draw { width: 100%; justify-content: flex-start; }
+
+    .tab-btn { padding: 7px 12px; font-size: 12px; }
+
+    .main { padding: 0 8px 24px; }
+    .card { padding: 12px; margin-bottom: 10px; }
+    .card-title { font-size: 14px; }
+
+    .mode-selector { gap: 6px; }
+    .mode-btn { flex: 1 1 auto; text-align: center; padding: 10px 8px; font-size: 12px; }
+
+    .number-grid { grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; }
+    .number-ball { font-size: 12px; border-width: 1.5px; }
+    .missing-label { font-size: 8px; }
+
+    .sel-info-bar { flex-direction: column; align-items: flex-start; gap: 4px; }
+
+    .btn-row { flex-direction: column; }
+    .btn-row .btn { width: 100%; justify-content: center; }
+
+    .compound-config { padding: 12px; }
+    .config-btns { gap: 3px; }
+    .config-btn { padding: 6px 8px; font-size: 12px; min-width: 30px; min-height: 30px; }
+    .config-preview { font-size: 13px; }
+
+    .smart-panel { padding: 12px; }
+    .smart-panel .title { font-size: 14px; }
+    .smart-option { font-size: 12px; }
+
+    .result-item { flex-wrap: wrap; gap: 6px; }
+    .ball { width: 30px; height: 30px; font-size: 12px; }
+    .result-item .del-btn { margin-left: 0; }
+    .result-item .cost { margin-left: 0; width: 100%; text-align: right; }
+
+    .total-bar { flex-direction: column; align-items: stretch; text-align: center; border-radius: 0; }
+    .total-bar .total-cost { font-size: 15px; }
+    .total-bar .total-cost .amount { font-size: 20px; }
+
+    .missing-grid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; }
+    .missing-item { padding: 6px 2px; }
+    .missing-item .num { font-size: 14px; }
+
+    .hot-cold-list .ball-sm { width: 28px; height: 28px; font-size: 11px; }
+
+    .mypicks-summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .mypicks-summary-item { padding: 12px 8px; }
+    .mypicks-summary-val { font-size: 22px; }
+    .mypicks-item-header { gap: 4px; }
+    .mypicks-issue-header { padding: 10px 14px; flex-direction: column; align-items: flex-start; }
+    .mypicks-issue-title { font-size: 14px; }
+    .mypicks-prize { flex-direction: column; align-items: flex-start; }
+    .mypicks-prize .prize-amount { margin-left: 0; }
+    .mypicks-delete { margin-left: 0; }
+
+    .trend-chart-inner { gap: 2px; }
+    .trend-bar-wrap { min-width: 24px; }
+    .trend-bar { width: 16px; }
+    .trend-bar-label { font-size: 8px; }
+
+    .history-table { font-size: 12px; min-width: 480px; }
+    .history-table .ball-xs { width: 22px; height: 22px; font-size: 10px; }
+    .history-table .sep-xs { width: 0; margin: 0 1px; }
+    .pagination button { padding: 5px 10px; font-size: 12px; }
+
+    .btn-sm { padding: 8px 14px; font-size: 13px; min-height: 36px; }
+    .mode-btn { min-height: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <h1><span class="icon">🎰</span>双色球智能选号工具</h1>
+    <div class="latest-draw" id="latestDraw">
+      <span class="label">最新一期</span>
+      <span class="period" id="latestPeriod">--</span>
+      <span id="latestBalls"></span>
+      <span class="data-status" id="dataStatus" onclick="refreshLotteryData(true)" title="点击刷新数据">加载中...</span>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="select">🎯 智能选号</button>
+  <button class="tab-btn" data-tab="trend">📊 走势分析</button>
+  <button class="tab-btn" data-tab="history">📋 历史开奖</button>
+  <button class="tab-btn" data-tab="mypicks">💾 我的选号</button>
+</div>
+
+<div class="main">
+  <!-- Tab: Select -->
+  <div class="tab-content active" id="tab-select">
+    <div class="card">
+      <div class="card-title">选号方式</div>
+      <div class="mode-selector">
+        <button class="mode-btn active" data-mode="single">单式选号</button>
+        <button class="mode-btn" data-mode="multi">多注选号</button>
+        <button class="mode-btn" data-mode="compound">复式选号</button>
+        <button class="mode-btn" data-mode="dantuo">胆拖选号</button>
+      </div>
+      <div class="mode-desc" id="modeDesc">
+        单式选号：红球选6个号码 + 蓝球选1个号码，组成1注。适合精准选号。
+      </div>
+      <div class="compound-config" id="compoundConfig" style="display:none">
+        <div class="config-row">
+          <div class="config-group">
+            <span class="config-label">红球选 <span class="config-num" id="redConfigNum">8</span> 个</span>
+            <div class="config-btns" id="redConfigBtns"></div>
+          </div>
+          <div class="config-group">
+            <span class="config-label">蓝球选 <span class="config-num" id="blueConfigNum">3</span> 个</span>
+            <div class="config-btns" id="blueConfigBtns"></div>
+          </div>
+        </div>
+        <div class="config-preview">
+          当前选择将产生 <span class="config-cost" id="configBets">0</span> 注 <span class="config-cost" id="configCost">¥0</span>
+        </div>
+      </div>
+      <div class="dantuo-config" id="dantuoConfig" style="display:none">
+        <div class="dantuo-grid-wrap">
+          <div class="dantuo-grid-title">红球胆码 <span class="dantuo-count" id="redDanNum">0</span> 个 <span class="dantuo-hint">（点击号码加入胆码）</span></div>
+          <div class="number-grid" id="redDanGrid"></div>
+        </div>
+        <div class="dantuo-grid-wrap">
+          <div class="dantuo-grid-title">红球拖码 <span class="dantuo-count" id="redTuoNum">0</span> 个 <span class="dantuo-hint">（至少选 <span id="redTuoNeed">?</span> 个）</span></div>
+          <div class="number-grid" id="redTuoGrid"></div>
+        </div>
+        <div class="dantuo-grid-wrap">
+          <div class="dantuo-grid-title">蓝球胆码 <span class="dantuo-count" id="blueDanNum">0</span> 个 <span class="dantuo-hint">（点击号码加入胆码）</span></div>
+          <div class="number-grid" id="blueDanGrid"></div>
+        </div>
+        <div class="dantuo-grid-wrap">
+          <div class="dantuo-grid-title">蓝球拖码 <span class="dantuo-count" id="blueTuoNum">0</span> 个 <span class="dantuo-hint">（至少选 <span id="blueTuoNeed">?</span> 个）</span></div>
+          <div class="number-grid" id="blueTuoGrid"></div>
+        </div>
+        <div class="config-preview">
+          当前选择将产生 <span class="config-cost" id="dantuoBets">0</span> 注 <span class="config-cost" id="dantuoCost">¥0</span>
+        </div>
+        <div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <span style="font-size:13px;color:var(--text-light)">倍投</span>
+          <select id="dantuoMultiplierSelect" style="padding:4px 8px;border-radius:4px;border:1px solid var(--border);font-size:13px;">
+            <option value="1" selected>1倍</option>
+            <option value="2">2倍</option>
+            <option value="3">3倍</option>
+            <option value="4">4倍</option>
+            <option value="5">5倍</option>
+            <option value="6">6倍</option>
+            <option value="7">7倍</option>
+            <option value="8">8倍</option>
+            <option value="9">9倍</option>
+            <option value="10">10倍</option>
+          </select>
+        </div>
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn btn-primary" onclick="addSelection()">➕ 添加到选号列表</button>
+          <button class="btn btn-primary" onclick="saveToMyPicks()" style="background:var(--secondary);border-color:#27ae60;">💾 保存到我的选号</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        智能推荐
+        <span class="badge">基于走势</span>
+      </div>
+      <div class="smart-panel">
+        <div class="title">⚡ 智能生成策略</div>
+        <div class="smart-options">
+          <label class="smart-option">
+            <input type="checkbox" id="useHot" checked>
+            <span>参考热号</span>
+          </label>
+          <label class="smart-option">
+            <input type="checkbox" id="useCold" checked>
+            <span>参考冷号回补</span>
+          </label>
+          <label class="smart-option">
+            <input type="checkbox" id="useMissing" checked>
+            <span>参考遗漏值</span>
+          </label>
+          <label class="smart-option">
+            <input type="checkbox" id="useRecent" checked>
+            <span>参考近10期</span>
+          </label>
+          <label class="smart-option">
+            <span>分析期数：</span>
+            <select id="analysisPeriods">
+              <option value="10">近10期</option>
+              <option value="30" selected>近30期</option>
+              <option value="50">近50期</option>
+              <option value="100">近100期</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="btn-row" style="align-items:center;flex-wrap:wrap;gap:10px">
+        <button class="btn btn-primary" onclick="smartGenerate()">🧠 智能生成</button>
+        <button class="btn btn-success" onclick="randomGenerate()">🎲 随机生成</button>
+        <label class="smart-option" style="margin:0">
+          <span>生成注数：</span>
+          <select id="batchGenCount">
+            <option value="1">1注</option>
+            <option value="2">2注</option>
+            <option value="3">3注</option>
+            <option value="5" selected>5注</option>
+            <option value="10">10注</option>
+          </select>
+        </label>
+        <button class="btn btn-outline" onclick="clearSelection()">🗑️ 清空选择</button>
+      </div>
+    </div>
+
+    <div class="card" id="numberSelectCard">
+      <div class="card-title">红球选号 <span style="font-weight:400;color:var(--text-light);font-size:13px" id="frontAreaHint">（01-33，选6个，球下方显示遗漏期数）</span></div>
+      <div class="number-grid" id="redGrid"></div>
+      <div class="card-title" style="margin-top:20px">蓝球选号 <span style="font-weight:400;color:var(--text-light);font-size:13px" id="backAreaHint">（01-16，选1个，球下方显示遗漏期数）</span></div>
+      <div class="number-grid" id="blueGrid"></div>
+
+      <div class="sel-info-bar">
+        <div class="info-item front">红球已选 <span class="num" id="redCount">0</span> / <span id="redTarget">5</span></div>
+        <div class="info-item back">蓝球已选 <span class="num" id="blueCount">0</span> / <span id="blueTarget">2</span></div>
+        <div class="info-item">注数 <span class="num" id="betCount" style="color:#e67e22">0</span> 注</div>
+        <div class="info-item">金额 <span class="num" id="betCost" style="color:#e67e22">¥0</span></div>
+        <div class="info-item">
+          倍投
+          <select id="multiplierSelect" style="margin-left:4px;padding:2px 4px;border-radius:4px;border:1px solid var(--border);font-size:13px;">
+            <option value="1" selected>1倍</option>
+            <option value="2">2倍</option>
+            <option value="3">3倍</option>
+            <option value="4">4倍</option>
+            <option value="5">5倍</option>
+            <option value="6">6倍</option>
+            <option value="7">7倍</option>
+            <option value="8">8倍</option>
+            <option value="9">9倍</option>
+            <option value="10">10倍</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="addSelection()">➕ 添加到选号列表</button>
+        <button class="btn btn-primary" onclick="saveToMyPicks()" style="background:var(--secondary);border-color:#27ae60;">💾 保存到我的选号</button>
+        <span id="saveIssueHint" style="margin-left:12px;font-size:12px;color:var(--text-light);align-self:center"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">我的选号列表</div>
+      <div class="results-list" id="resultsList">
+        <div class="empty-state">
+          <div class="icon">📝</div>
+          <div>暂无选号，请选择号码后点击"添加到选号列表"</div>
+        </div>
+      </div>
+      <div class="total-bar" id="totalBar" style="display:none">
+        <div class="total-cost">合计：<span class="amount" id="totalCost">¥0</span></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" onclick="clearResults()">清空列表</button>
+          <button class="btn btn-primary" onclick="saveResultsToMyPicks()" style="background:var(--secondary);border-color:#27ae60;">💾 保存选号</button>
+          <button class="btn btn-primary" onclick="exportResults()">📋 导出选号</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ 本工具仅供娱乐参考，彩票开奖完全随机，任何分析都不能预测开奖结果。请理性购彩，量力而行。<br>
+      未满18周岁不得购买彩票。购彩有节制，请理性投注。
+    </div>
+  </div>
+
+  <!-- Tab: Trend -->
+  <div class="tab-content" id="tab-trend">
+    <div class="card">
+      <div class="card-title">分析期数选择</div>
+      <div class="trend-period-selector">
+        <button class="btn btn-outline trend-period active" data-periods="10">近10期</button>
+        <button class="btn btn-outline trend-period" data-periods="30">近30期</button>
+        <button class="btn btn-outline trend-period" data-periods="50">近50期</button>
+        <button class="btn btn-outline trend-period" data-periods="100">近100期</button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="title">🔥 红球热号 TOP10</div>
+        <div class="hot-cold-list" id="frontHot"></div>
+      </div>
+      <div class="stat-card">
+        <div class="title">❄️ 红球冷号 TOP10</div>
+        <div class="hot-cold-list" id="frontCold"></div>
+      </div>
+      <div class="stat-card">
+        <div class="title">🔥 蓝球热号 TOP6</div>
+        <div class="hot-cold-list" id="backHot"></div>
+      </div>
+      <div class="stat-card">
+        <div class="title">❄️ 蓝球冷号 TOP6</div>
+        <div class="hot-cold-list" id="backCold"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">红球号码出现频率</div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table class="freq-table" id="frontFreqTable"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">蓝球号码出现频率</div>
+      <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+        <table class="freq-table" id="backFreqTable"></table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">红球遗漏分析 <span style="font-weight:400;color:var(--text-light);font-size:13px">（当前遗漏期数，越大越可能出号）</span></div>
+      <div class="missing-grid" id="frontMissing"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">蓝球遗漏分析</div>
+      <div class="missing-grid" id="backMissing"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">近20期开奖走势</div>
+      <div class="trend-chart" id="trendChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">综合统计分析</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="title">奇偶比分布（红球）</div>
+          <div id="oddEvenStats"></div>
+        </div>
+        <div class="stat-card">
+          <div class="title">大小比分布（红球）</div>
+          <div id="bigSmallStats"></div>
+        </div>
+        <div class="stat-card">
+          <div class="title">和值分布（红球）</div>
+          <div id="sumStats"></div>
+        </div>
+        <div class="stat-card">
+          <div class="title">三区比分布（红球）</div>
+          <div id="zoneStats"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: History -->
+  <div class="tab-content" id="tab-history">
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">历史开奖查询 <span class="badge" id="historyCount">共0期</span></div>
+    <div class="history-toolbar">
+      <input type="text" id="searchInput" placeholder="输入期号搜索，如 26073..." oninput="renderHistory()">
+      <button class="btn btn-outline" onclick="document.getElementById('searchInput').value='';renderHistory()">清除</button>
+    </div>
+    <div class="history-table-wrap">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>期号</th>
+            <th>开奖日期</th>
+            <th>开奖号码</th>
+            <th>红球和值</th>
+            <th>奇偶比</th>
+            <th>跨度</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+  </div>
+
+  <!-- Tab: My Picks -->
+  <div class="tab-content" id="tab-mypicks">
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">选号统计概览</div>
+      <div class="mypicks-summary">
+        <div class="mypicks-summary-item">
+          <div class="mypicks-summary-label">历史选号</div>
+          <div class="mypicks-summary-val" id="mypicksTotalCount">0</div>
+          <div class="mypicks-summary-unit">条记录</div>
+        </div>
+        <div class="mypicks-summary-item">
+          <div class="mypicks-summary-label">累计投入</div>
+          <div class="mypicks-summary-val" style="color:#e67e22" id="mypicksTotalInvest">¥0</div>
+        </div>
+        <div class="mypicks-summary-item">
+          <div class="mypicks-summary-label">已开出期限</div>
+          <div class="mypicks-summary-val" style="color:#2980b9" id="mypicksCheckedCount">0</div>
+          <div class="mypicks-summary-unit">条已开奖</div>
+        </div>
+        <div class="mypicks-summary-item">
+          <div class="mypicks-summary-label">累计中奖</div>
+          <div class="mypicks-summary-val" style="color:#27ae60" id="mypicksTotalWin">¥0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">我的历史选号 <span class="badge" id="mypicksCount">共0条</span></div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="checkAllMyPicks()">🔍 全部核对开奖</button>
+        <button class="btn btn-outline btn-sm" onclick="exportMyPicks()">📋 导出记录</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearMyPicks()" style="margin-left:auto">🗑️ 清空全部</button>
+      </div>
+      <div id="mypicksList">
+        <div class="empty-state">
+          <div class="icon">💾</div>
+          <div>暂无选号记录。在"智能选号"页面中选号后，点击"添加到选号列表"即可保存。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ 选号记录保存在本地浏览器中，清除浏览器数据可能导致记录丢失。<br>
+      📋 中奖规则按2026年2月新规则（7个奖级）计算，固定奖为标准金额；奖池≥8亿元时三至七等奖将上浮，以官方公布为准。一二等奖为浮动奖金，所示金额仅为估算。
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 双色球历史开奖数据 ====================
+// 数据来源：API自动获取 + 本地缓存，6小时刷新一次
+// 降级方案：内置硬编码数据
+const SSQ_API = 'https://api.huiniao.top/interface/home/lotteryHistory?type=ssq';
+const SSQ_CACHE_KEY = 'dlt_lottery_data';
+const CACHE_DURATION = 6 * 60 * 60 * 1000; // 6小时
+
+let lotteryData = [];
+
+// 内置降级数据（当API不可用时使用）
+const SSQ_FALLBACK_DATA = [
+  {p:"26073",d:"2026-07-01",f:[4,10,22,23,33],b:[2,12]},
+  {p:"26072",d:"2026-06-29",f:[1,13,26,29,30],b:[9,11]},
+  {p:"26071",d:"2026-06-27",f:[5,13,22,26,32],b:[2,3]},
+  {p:"26070",d:"2026-06-24",f:[4,5,15,21,32],b:[2,11]},
+  {p:"26069",d:"2026-06-22",f:[12,19,21,24,29],b:[3,10]},
+  {p:"26068",d:"2026-06-20",f:[3,11,12,21,22],b:[6,10]},
+  {p:"26067",d:"2026-06-17",f:[6,16,18,19,28],b:[7,11]},
+  {p:"26066",d:"2026-06-15",f:[10,13,19,21,30],b:[4,5]},
+  {p:"26065",d:"2026-06-13",f:[4,11,12,13,25],b:[4,8]},
+  {p:"26064",d:"2026-06-10",f:[3,13,15,17,21],b:[2,7]},
+  {p:"26063",d:"2026-06-08",f:[3,15,20,29,31],b:[1,12]},
+  {p:"26062",d:"2026-06-06",f:[7,15,20,24,29],b:[4,10]},
+  {p:"26061",d:"2026-06-03",f:[10,12,26,31,35],b:[2,12]},
+  {p:"26060",d:"2026-06-01",f:[22,28,30,31,34],b:[1,5]},
+  {p:"26059",d:"2026-05-30",f:[6,13,17,19,26],b:[7,8]},
+  {p:"26058",d:"2026-05-27",f:[7,12,13,18,34],b:[1,5]},
+  {p:"26057",d:"2026-05-25",f:[23,25,26,27,34],b:[4,10]},
+  {p:"26056",d:"2026-05-23",f:[6,7,18,21,30],b:[1,5]},
+  {p:"26055",d:"2026-05-20",f:[9,10,20,33,35],b:[4,11]},
+  {p:"26054",d:"2026-05-18",f:[2,6,14,22,24],b:[8,11]},
+  {p:"26053",d:"2026-05-16",f:[2,9,14,20,31],b:[5,9]},
+  {p:"26052",d:"2026-05-13",f:[2,3,20,28,33],b:[2,12]},
+  {p:"26051",d:"2026-05-11",f:[13,18,28,32,33],b:[2,11]},
+  {p:"26050",d:"2026-05-09",f:[6,10,14,23,33],b:[8,10]},
+  {p:"26049",d:"2026-05-06",f:[1,6,14,15,17],b:[2,3]},
+  {p:"26048",d:"2026-05-04",f:[11,17,20,23,35],b:[1,10]},
+  {p:"26047",d:"2026-05-02",f:[9,20,21,23,28],b:[6,11]},
+  {p:"26046",d:"2026-04-29",f:[1,13,18,27,33],b:[4,7]},
+  {p:"26045",d:"2026-04-27",f:[1,15,21,26,33],b:[4,7]},
+  {p:"26044",d:"2026-04-25",f:[3,8,22,26,29],b:[7,10]},
+  {p:"26043",d:"2026-04-22",f:[8,12,14,19,22],b:[11,12]},
+  {p:"26042",d:"2026-04-20",f:[2,7,13,19,24],b:[3,8]},
+  {p:"26041",d:"2026-04-18",f:[24,25,27,29,34],b:[2,6]},
+  {p:"26040",d:"2026-04-15",f:[6,12,13,21,34],b:[8,9]},
+  {p:"26039",d:"2026-04-13",f:[9,11,20,26,27],b:[6,9]},
+  {p:"26038",d:"2026-04-11",f:[8,17,21,33,35],b:[6,7]},
+  {p:"26037",d:"2026-04-08",f:[7,12,13,28,32],b:[6,8]},
+  {p:"26036",d:"2026-04-06",f:[4,7,16,26,32],b:[5,8]},
+  {p:"26035",d:"2026-04-04",f:[2,22,30,33,34],b:[8,12]},
+  {p:"26034",d:"2026-04-01",f:[11,12,25,26,27],b:[8,11]},
+  {p:"26033",d:"2026-03-30",f:[3,5,7,9,18],b:[2,10]},
+  {p:"26032",d:"2026-03-28",f:[3,4,19,26,32],b:[1,12]},
+  {p:"26031",d:"2026-03-25",f:[6,8,22,29,34],b:[5,7]},
+  {p:"26030",d:"2026-03-23",f:[2,13,22,28,34],b:[5,12]},
+  {p:"26029",d:"2026-03-21",f:[3,5,17,33,35],b:[5,7]},
+  {p:"26028",d:"2026-03-18",f:[15,27,29,30,34],b:[1,10]},
+  {p:"26027",d:"2026-03-16",f:[9,10,11,12,16],b:[1,11]},
+  {p:"26026",d:"2026-03-14",f:[10,11,22,26,32],b:[1,8]},
+  {p:"26025",d:"2026-03-11",f:[3,15,24,28,29],b:[3,7]},
+  {p:"26024",d:"2026-03-09",f:[2,4,8,10,21],b:[9,12]},
+  {p:"26023",d:"2026-03-07",f:[9,25,26,27,28],b:[1,8]},
+  {p:"26022",d:"2026-03-04",f:[5,9,10,18,26],b:[5,6]},
+  {p:"26021",d:"2026-03-02",f:[5,8,12,14,17],b:[4,5]},
+  {p:"26020",d:"2026-02-28",f:[1,10,21,23,29],b:[10,12]},
+  {p:"26019",d:"2026-02-25",f:[12,13,14,16,31],b:[4,12]},
+  {p:"26018",d:"2026-02-11",f:[9,11,19,30,35],b:[1,12]},
+  {p:"26017",d:"2026-02-09",f:[4,5,10,23,31],b:[7,12]},
+  {p:"26016",d:"2026-02-07",f:[8,9,12,19,24],b:[1,6]},
+  {p:"26015",d:"2026-02-04",f:[1,4,10,13,17],b:[3,11]},
+  {p:"26014",d:"2026-02-02",f:[16,18,23,34,35],b:[1,6]},
+  {p:"26013",d:"2026-01-31",f:[3,5,6,23,26],b:[1,4]},
+  {p:"26012",d:"2026-01-28",f:[1,2,9,22,25],b:[1,6]},
+  {p:"26011",d:"2026-01-26",f:[14,21,23,29,33],b:[2,10]},
+  {p:"26010",d:"2026-01-24",f:[2,3,13,18,26],b:[2,9]},
+  {p:"26009",d:"2026-01-21",f:[5,12,13,14,33],b:[5,8]},
+  {p:"26008",d:"2026-01-19",f:[3,6,17,21,33],b:[5,11]},
+  {p:"26007",d:"2026-01-17",f:[1,3,13,20,26],b:[3,10]},
+  {p:"26006",d:"2026-01-14",f:[5,12,18,23,35],b:[6,12]},
+  {p:"26005",d:"2026-01-12",f:[2,4,16,23,35],b:[6,11]},
+  {p:"26004",d:"2026-01-10",f:[5,18,23,25,32],b:[5,9]},
+  {p:"26003",d:"2026-01-07",f:[2,9,11,15,16],b:[2,4]},
+  {p:"26002",d:"2026-01-05",f:[4,8,15,20,31],b:[7,8]},
+  {p:"26001",d:"2026-01-03",f:[7,9,23,27,32],b:[2,8]},
+  {p:"25143",d:"2025-12-15",f:[2,8,15,22,28],b:[4,9]},
+  {p:"25142",d:"2025-12-13",f:[6,14,20,25,33],b:[1,11]},
+  {p:"25141",d:"2025-12-10",f:[3,9,17,26,31],b:[5,10]},
+  {p:"25140",d:"2025-12-08",f:[1,11,18,24,30],b:[3,12]},
+  {p:"25139",d:"2025-12-06",f:[7,13,19,27,35],b:[2,8]},
+  {p:"25138",d:"2025-12-03",f:[4,10,16,22,29],b:[6,11]},
+  {p:"25137",d:"2025-12-01",f:[8,12,15,23,34],b:[1,7]},
+  {p:"25136",d:"2025-11-29",f:[5,9,14,21,28],b:[3,10]},
+  {p:"25135",d:"2025-11-26",f:[2,11,17,25,32],b:[4,12]},
+  {p:"25134",d:"2025-11-24",f:[6,13,20,27,33],b:[5,9]},
+  {p:"25133",d:"2025-11-22",f:[3,7,15,24,31],b:[2,11]},
+  {p:"25132",d:"2025-11-19",f:[10,14,18,22,29],b:[1,8]},
+  {p:"25131",d:"2025-11-17",f:[1,8,16,25,35],b:[6,12]},
+  {p:"25130",d:"2025-11-15",f:[4,12,19,23,30],b:[3,7]},
+  {p:"25129",d:"2025-11-12",f:[7,11,17,26,34],b:[5,10]},
+  {p:"25128",d:"2025-11-10",f:[2,9,13,21,28],b:[4,11]},
+  {p:"25127",d:"2025-11-08",f:[5,14,20,25,33],b:[2,12]},
+  {p:"25126",d:"2025-11-05",f:[8,12,16,24,31],b:[1,9]},
+  {p:"25125",d:"2025-11-03",f:[3,10,15,22,29],b:[6,11]},
+  {p:"25124",d:"2025-11-01",f:[6,13,19,27,35],b:[4,8]},
+  {p:"25123",d:"2025-10-30",f:[1,7,14,23,30],b:[2,10]},
+  {p:"25122",d:"2025-10-27",f:[4,11,18,26,32],b:[5,12]},
+  {p:"25121",d:"2025-10-25",f:[9,15,20,25,34],b:[3,7]},
+  {p:"25120",d:"2025-10-22",f:[2,8,16,24,33],b:[1,11]},
+  {p:"25119",d:"2025-10-20",f:[5,12,17,28,31],b:[6,9]},
+  {p:"25118",d:"2025-10-18",f:[10,14,19,27,35],b:[4,8]},
+  {p:"25117",d:"2025-10-15",f:[3,9,15,23,30],b:[2,10]},
+  {p:"25116",d:"2025-10-13",f:[6,11,18,26,34],b:[5,12]},
+  {p:"25115",d:"2025-10-11",f:[1,7,14,22,29],b:[3,7]},
+  {p:"25114",d:"2025-10-08",f:[8,13,20,25,33],b:[1,11]},
+  {p:"25113",d:"2025-10-06",f:[4,10,16,24,32],b:[6,9]},
+  {p:"25112",d:"2025-10-04",f:[2,9,15,23,31],b:[4,8]},
+  {p:"25111",d:"2025-10-01",f:[5,12,17,28,35],b:[2,10]},
+  {p:"25110",d:"2025-09-29",f:[3,8,14,22,30],b:[5,12]},
+  {p:"25109",d:"2025-09-27",f:[7,11,19,26,34],b:[1,7]},
+  {p:"25108",d:"2025-09-24",f:[6,13,18,25,33],b:[3,11]},
+  {p:"25107",d:"2025-09-22",f:[1,10,16,24,32],b:[6,9]},
+  {p:"25106",d:"2025-09-20",f:[4,9,15,23,31],b:[2,8]},
+  {p:"25105",d:"2025-09-17",f:[8,12,17,28,35],b:[4,10]},
+  {p:"25104",d:"2025-09-15",f:[2,7,14,22,30],b:[5,12]},
+  {p:"25103",d:"2025-09-13",f:[5,11,19,26,34],b:[1,7]},
+  {p:"25102",d:"2025-09-10",f:[3,10,16,24,33],b:[3,11]},
+  {p:"25101",d:"2025-09-08",f:[6,13,18,25,32],b:[6,9]},
+  {p:"25100",d:"2025-09-06",f:[1,9,15,23,31],b:[2,8]},
+];
+
+// ==================== 数据获取与缓存 ====================
+async function fetchLotteryFromAPI(page, limit) {
+  const url = `${SSQ_API}&page=${page}&limit=${limit}`;
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const json = await resp.json();
+  if (json.code !== 1 || !json.data) throw new Error('API返回异常');
+  return json.data;
+}
+
+function mapAPIToData(apiData) {
+  // API: {code, day, one,two,three,four,five,six,seven}
+  // 内部: {p, d, f:[], b:[]}
+  return apiData.map(item => ({
+    p: item.code,
+    d: item.day,
+    f: [parseInt(item.one), parseInt(item.two), parseInt(item.three), parseInt(item.four), parseInt(item.five)],
+    b: [parseInt(item.six), parseInt(item.seven)]
+  }));
+}
+
+async function refreshLotteryData(force) {
+  try {
+    // 检查缓存
+    const cached = localStorage.getItem(SSQ_CACHE_KEY);
+    if (cached && !force) {
+      const parsed = JSON.parse(cached);
+      const age = Date.now() - parsed.updatedAt;
+      if (age < CACHE_DURATION) {
+        lotteryData = parsed.data;
+        document.getElementById('dataStatus').textContent = `数据更新于 ${new Date(parsed.updatedAt).toLocaleTimeString('zh-CN')}`;
+        document.getElementById('dataStatus').className = 'data-status';
+        refreshAllDataDrivenViews();
+        return;
+      }
+    }
+
+    document.getElementById('dataStatus').textContent = '正在获取最新数据...';
+    document.getElementById('dataStatus').className = 'data-status loading';
+
+    // 获取200期数据（2页）
+    const page1 = await fetchLotteryFromAPI(1, 100);
+    const page2 = await fetchLotteryFromAPI(2, 100);
+
+    const rawData = [...(page1.data?.list || []), ...(page2.data?.list || [])];
+    if (rawData.length === 0) throw new Error('未获取到数据');
+
+    lotteryData = mapAPIToData(rawData);
+
+    // 存入缓存
+    localStorage.setItem(SSQ_CACHE_KEY, JSON.stringify({
+      data: lotteryData,
+      updatedAt: Date.now(),
+      count: lotteryData.length
+    }));
+
+    document.getElementById('dataStatus').textContent = `已同步 ${lotteryData.length} 期 · ${new Date().toLocaleTimeString('zh-CN')}`;
+    document.getElementById('dataStatus').className = 'data-status';
+    refreshAllDataDrivenViews();
+  } catch (e) {
+    console.warn('API获取失败，使用缓存/降级数据:', e.message);
+    // 尝试使用旧缓存
+    const cached = localStorage.getItem(SSQ_CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      lotteryData = parsed.data;
+      document.getElementById('dataStatus').textContent = `使用缓存数据（${new Date(parsed.updatedAt).toLocaleDateString('zh-CN')}）`;
+      document.getElementById('dataStatus').className = 'data-status cached';
+    } else {
+      // 最终降级
+      lotteryData = SSQ_FALLBACK_DATA;
+      document.getElementById('dataStatus').textContent = '使用内置数据，点击刷新获取最新';
+      document.getElementById('dataStatus').className = 'data-status fallback';
+    }
+    refreshAllDataDrivenViews();
+  }
+}
+
+// ==================== 数据驱动的全局视图刷新 ====================
+// 当 lotteryData 更新后，刷新所有依赖数据的界面：遗漏、走势、历史、开奖等
+function refreshAllDataDrivenViews() {
+  renderLatestDraw();
+  renderNumberGrids();
+  updateSelectionInfo();
+  renderTrendAnalysis();
+  renderHistory();
+  renderMyPicks();
+  updateSaveIssueHint();
+}
+
+// ==================== 全局状态 ====================
+let selectedRed = new Set();
+let selectedBlue = new Set();
+let selectedRedDan = new Set(); // 红球胆码
+let selectedRedTuo = new Set(); // 红球拖码
+let selectedBlueDan = new Set(); // 蓝球胆码
+let selectedBlueTuo = new Set(); // 蓝球拖码
+let currentMode = 'single'; // single, multi, compound, dantuo
+let resultsList = [];
+let historyPage = 1;
+const historyPageSize = 20;
+let trendPeriods = 10;
+let compoundRedCount = 8; // 默认复式红球8个
+let compoundBlueCount = 3;  // 默认复式蓝球3个
+let currentMultiplier = 1; // 当前倍投倍数
+let myPicksHistory = []; // 我的选号历史
+
+// ==================== 中奖规则（2026新规则，7个奖级13个中奖条件） ====================
+// 自2026年2月2日（第26014期）起实施新规则：奖级由9个合并为7个，13个中奖条件不变
+// 奖池≥8亿元时，三至七等奖奖金上浮（五等奖150→200，六等奖15→18，七等奖5→7）
+// ⚠️ 注意：2+0、1+1、0+1 均不中奖！不是七等奖！
+const PRIZE_RULES_VERSION = 2;
+const prizeRules = [
+  { name: '一等奖', frontMatch: 5, backMatch: 2, amount: '浮动（最高1000万）', minAmount: 5000000, level: 'win-big', desc: '红球6+蓝球2' },
+  { name: '二等奖', frontMatch: 5, backMatch: 1, amount: '浮动', minAmount: 100000, level: 'win-big', desc: '红球6+蓝球1' },
+  // 三等奖：6+0 或 4+1 → 5000元
+  { name: '三等奖', frontMatch: 5, backMatch: 0, amount: '5000元', minAmount: 5000, level: 'win-mid', desc: '红球6+蓝球0' },
+  { name: '三等奖', frontMatch: 4, backMatch: 2, amount: '5000元', minAmount: 5000, level: 'win-mid', desc: '红球4+蓝球2' },
+  // 四等奖：4+1 → 300元
+  { name: '四等奖', frontMatch: 4, backMatch: 1, amount: '300元', minAmount: 300, level: 'win-mid', desc: '红球4+蓝球1' },
+  // 五等奖：4+0 或 3+1 → 150元
+  { name: '五等奖', frontMatch: 4, backMatch: 0, amount: '150元', minAmount: 150, level: 'win-small', desc: '红球4+蓝球0' },
+  { name: '五等奖', frontMatch: 3, backMatch: 2, amount: '150元', minAmount: 150, level: 'win-small', desc: '红球3+蓝球2' },
+  // 六等奖：3+1 或 2+1 → 15元
+  { name: '六等奖', frontMatch: 3, backMatch: 1, amount: '15元', minAmount: 15, level: 'win-small', desc: '红球3+蓝球1' },
+  { name: '六等奖', frontMatch: 2, backMatch: 2, amount: '15元', minAmount: 15, level: 'win-small', desc: '红球2+蓝球2' },
+  // 七等奖：3+0 或 2+1 或 1+1 或 0+1 → 5元
+  { name: '七等奖', frontMatch: 3, backMatch: 0, amount: '5元', minAmount: 5, level: 'win-small', desc: '红球3+蓝球0' },
+  { name: '七等奖', frontMatch: 2, backMatch: 1, amount: '5元', minAmount: 5, level: 'win-small', desc: '红球2+蓝球1' },
+  { name: '七等奖', frontMatch: 1, backMatch: 2, amount: '5元', minAmount: 5, level: 'win-small', desc: '红球1+蓝球2' },
+  { name: '七等奖', frontMatch: 0, backMatch: 2, amount: '5元', minAmount: 5, level: 'win-small', desc: '红球0+蓝球2' },
+];
+
+function checkPrizeForPick(frontNums, backNums, drawFront, drawBack) {
+  const fm = frontNums.filter(n => drawFront.includes(n)).length;
+  const bm = backNums.filter(n => drawBack.includes(n)).length;
+  for (const rule of prizeRules) {
+    if (rule.frontMatch === fm && rule.backMatch === bm) {
+      return { ...rule, frontMatch: fm, backMatch: bm };
+    }
+  }
+  return null;
+}
+
+// 复式选号计算中奖
+function checkCompoundPrize(frontNums, backNums, drawFront, drawBack) {
+  // 生成所有组合
+  const frontCombos = generateCombinations(frontNums, 5);
+  const backCombos = generateCombinations(backNums, 2);
+  let totalWin = 0;
+  const winDetails = {};
+
+  for (const fc of frontCombos) {
+    for (const bc of backCombos) {
+      const result = checkPrizeForPick(fc, bc, drawFront, drawBack);
+      if (result) {
+        totalWin += result.minAmount;
+        const key = result.name;
+        if (!winDetails[key]) winDetails[key] = { count: 0, amount: result.minAmount, level: result.level };
+        winDetails[key].count++;
+      }
+    }
+  }
+  return { totalWin, winDetails };
+}
+
+// 胆拖选号计算中奖
+function checkDantuoPrize(redDan, redTuo, blueDan, blueTuo, drawFront, drawBack) {
+  // 生成红球所有可能的组合：胆码固定 + 从拖码中选(5-胆码数)个
+  const frontNeed = 5 - redDan.length;
+  const frontCombos = frontNeed > 0 ? generateCombinations(redTuo, frontNeed) : [[]];
+  // 生成蓝球所有可能的组合：胆码固定 + 从拖码中选(2-胆码数)个
+  const backNeed = 2 - blueDan.length;
+  const backCombos = backNeed > 0 ? generateCombinations(blueTuo, backNeed) : [[]];
+  
+  let totalWin = 0;
+  const winDetails = {};
+  
+  for (const fc of frontCombos) {
+    const frontCombo = [...redDan, ...fc];
+    for (const bc of backCombos) {
+      const backCombo = [...blueDan, ...bc];
+      const result = checkPrizeForPick(frontCombo, backCombo, drawFront, drawBack);
+      if (result) {
+        totalWin += result.minAmount;
+        const key = result.name;
+        if (!winDetails[key]) winDetails[key] = { count: 0, amount: result.minAmount, level: result.level };
+        winDetails[key].count++;
+      }
+    }
+  }
+  
+  return { totalWin, winDetails };
+}
+
+function generateCombinations(arr, k) {
+  if (k === 0) return [[]];
+  if (arr.length < k) return [];
+  const result = [];
+  const first = arr[0];
+  const rest = arr.slice(1);
+  // combos including first
+  for (const combo of generateCombinations(rest, k - 1)) {
+    result.push([first, ...combo]);
+  }
+  // combos excluding first
+  for (const combo of generateCombinations(rest, k)) {
+    result.push(combo);
+  }
+  return result;
+}
+
+// ==================== 我的选号历史 ====================
+// ==================== 期号计算 ====================
+function getUpcomingIssue() {
+  if (lotteryData.length === 0) return '--';
+  const latest = lotteryData[0].p;
+  const num = parseInt(latest);
+  if (isNaN(num)) return '--';
+  return String(num + 1);
+}
+
+function getLatestIssue() {
+  if (lotteryData.length === 0) return '--';
+  return lotteryData[0].p;
+}
+
+// 判断某个期号是否已经开奖
+function isIssueDrawn(issue) {
+  if (!issue || issue === '--') return false;
+  return lotteryData.some(d => d.p === issue);
+}
+
+// 获取某个期号的开奖数据
+function getDrawForIssue(issue) {
+  return lotteryData.find(d => d.p === issue) || null;
+}
+
+function loadMyPicks() {
+  try {
+    const data = localStorage.getItem('ssq_pick_history');
+    myPicksHistory = data ? JSON.parse(data) : [];
+    // 修复旧版本BUG：compound=true但dantuo也被错误标记为true的记录
+    let repaired = false;
+    myPicksHistory.forEach(r => {
+      if (r.compound && r.dantuo && r.mode === 'compound') {
+        r.dantuo = false;
+        if (!r.front && r.redDan) { r.front = r.redDan; delete r.redDan; }
+        if (!r.back && r.blueDan) { r.back = r.blueDan; delete r.blueDan; }
+        delete r.redTuo;
+        delete r.blueTuo;
+        repaired = true;
+      }
+    });
+    if (repaired) localStorage.setItem('ssq_pick_history', JSON.stringify(myPicksHistory));
+  } catch (e) {
+    myPicksHistory = [];
+  }
+}
+
+function saveMyPicks() {
+  try {
+    localStorage.setItem('ssq_pick_history', JSON.stringify(myPicksHistory));
+  } catch (e) {
+    alert('保存失败，请检查浏览器存储空间');
+  }
+}
+
+function addToMyPicks(redDan, blueDan, redTuo, blueTuo, mode, bets, cost, dantuo, multiplier) {
+  const upcomingIssue = getUpcomingIssue();
+
+  const now = new Date().toLocaleString('zh-CN');
+
+  const record = {
+    id: Date.now(),
+    date: now,
+    issue: upcomingIssue,
+    mode: mode,
+    bets: bets,
+    cost: cost,
+    compound: mode === 'compound',
+    dantuo: mode === 'dantuo',
+    multiplier: multiplier || 1
+  };
+  
+  // 胆拖选号
+  if (mode === 'dantuo') {
+    record.redDan = redDan;
+    record.redTuo = redTuo;
+    record.blueDan = blueDan;
+    record.blueTuo = blueTuo;
+  } else {
+    record.front = redDan;
+    record.back = blueDan;
+  }
+
+  // 单式/复式/胆拖：替换同期的旧记录（换号逻辑）
+  // 多注模式：始终追加，同一期允许多条记录
+  if (mode !== 'multi') {
+    const existingIdx = myPicksHistory.findIndex(r => r.issue === upcomingIssue && !r._prizeChecked);
+    if (existingIdx >= 0) {
+      record.firstPickDate = myPicksHistory[existingIdx].firstPickDate || myPicksHistory[existingIdx].date;
+      record.changeDate = now;
+      record.changeCount = (myPicksHistory[existingIdx].changeCount || 0) + 1;
+      myPicksHistory[existingIdx] = record;
+      saveMyPicks();
+      return;
+    }
+  }
+
+  record.firstPickDate = now;
+  record.changeCount = 0;
+  myPicksHistory.unshift(record);
+  saveMyPicks();
+}
+
+function renderMyPicks() {
+  const list = document.getElementById('mypicksList');
+  const badge = document.getElementById('mypicksCount');
+
+  if (myPicksHistory.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">💾</div><div>暂无选号记录。在"智能选号"页面中选号后，点击"💾 保存到我的选号"即可保存为当期选号。</div></div>`;
+    badge.textContent = '共0条';
+    updateMyPicksSummary();
+    return;
+  }
+
+  badge.textContent = `共${myPicksHistory.length}条`;
+
+  // 自动核对：检查所有未核对记录，如果对应期号已开奖则自动核对
+  myPicksHistory.forEach(r => {
+    // 规则版本检查：版本不匹配则强制重新核对
+    if (r._prizeRulesVersion !== PRIZE_RULES_VERSION) {
+      r._prizeChecked = false;
+      delete r._prizeResult;
+    }
+    if (r._prizeChecked) return;
+    const draw = getDrawForIssue(r.issue);
+    if (!draw) return;
+    r._prizeChecked = true;
+    r._prizeRulesVersion = PRIZE_RULES_VERSION;
+    
+    const multiplier = r.multiplier || 1; // 倍投倍数
+    
+    if (r.dantuo) {
+      // 胆拖选号中奖计算
+      const { totalWin, winDetails } = checkDantuoPrize(r.redDan, r.redTuo, r.blueDan, r.blueTuo, draw.f, draw.b);
+      if (totalWin > 0) {
+        const winList = Object.entries(winDetails);
+        const topPrize = winList.sort((a, b) => b[1].amount - a[1].amount)[0];
+        r._prizeResult = {
+          name: topPrize[0] + (winList.length > 1 ? `等${winList.length}项` : ''),
+          amount: totalWin * multiplier, // 考虑倍投
+          level: topPrize[1].level,
+          detail: winList.map(([k, v]) => `${k}×${v.count}`).join('、')
+        };
+      }
+    } else if (r.compound) {
+      const { totalWin, winDetails } = checkCompoundPrize(r.front, r.back, draw.f, draw.b);
+      if (totalWin > 0) {
+        const winList = Object.entries(winDetails);
+        const topPrize = winList.sort((a, b) => b[1].amount - a[1].amount)[0];
+        r._prizeResult = {
+          name: topPrize[0] + (winList.length > 1 ? `等${winList.length}项` : ''),
+          amount: totalWin * multiplier, // 考虑倍投
+          level: topPrize[1].level,
+          detail: winList.map(([k, v]) => `${k}×${v.count}`).join('、')
+        };
+      }
+    } else {
+      const result = checkPrizeForPick(r.front, r.back, draw.f, draw.b);
+      if (result) {
+        r._prizeResult = { name: result.name, amount: result.minAmount * multiplier, level: result.level }; // 考虑倍投
+      }
+    }
+  });
+  saveMyPicks();
+
+  // 按期号分组
+  const groups = {};
+  myPicksHistory.forEach((r, i) => {
+    const key = r.issue || '--';
+    if (!groups[key]) groups[key] = [];
+    groups[key].push({ ...r, _index: i });
+  });
+
+  // 按期号倒序排列（最新期号在前）
+  const sortedIssues = Object.keys(groups).sort((a, b) => {
+    const na = parseInt(a), nb = parseInt(b);
+    if (!isNaN(na) && !isNaN(nb)) return nb - na;
+    return b.localeCompare(a);
+  });
+
+  const modeLabel = { single: '单式', multi: '多注', compound: '复式', dantuo: '胆拖' };
+  const upcomingIssue = getUpcomingIssue();
+
+  list.innerHTML = sortedIssues.map(issue => {
+    const records = groups[issue];
+    const drawn = isIssueDrawn(issue);
+    const isUpcoming = issue === upcomingIssue;
+    const draw = getDrawForIssue(issue);
+
+    // 期号标题
+    let statusBadge = '';
+    if (isUpcoming) {
+      statusBadge = `<span style="font-size:11px;background:#e67e22;color:#fff;padding:2px 8px;border-radius:10px;margin-left:8px">⏳ 待开奖</span>`;
+    } else if (drawn) {
+      statusBadge = `<span style="font-size:11px;background:#27ae60;color:#fff;padding:2px 8px;border-radius:10px;margin-left:8px">✓ 已开奖</span>`;
+    }
+
+    let issueHeader = `<div class="mypicks-issue-header">
+      <div>
+        <span class="mypicks-issue-title">📅 第${issue}期</span>${statusBadge}
+        ${draw ? `<span style="font-size:12px;color:var(--text-light);margin-left:12px">开奖日期: ${draw.d}</span>` : ''}
+      </div>
+    </div>`;
+
+    // 每条记录
+    const itemsHtml = records.map(r => {
+      let ballsHtml = '';
+      let modeTag = '';
+      
+      if (r.dantuo) {
+        // 胆拖选号
+        const redDanHtml = r.redDan.map(n => `<span class="ball front dan">${String(n).padStart(2,'0')}</span>`).join('');
+        const redTuoHtml = r.redTuo.map(n => `<span class="ball front tuo">${String(n).padStart(2,'0')}</span>`).join('');
+        const blueDanHtml = r.blueDan.map(n => `<span class="ball back dan">${String(n).padStart(2,'0')}</span>`).join('');
+        const blueTuoHtml = r.blueTuo.map(n => `<span class="ball back tuo">${String(n).padStart(2,'0')}</span>`).join('');
+        
+        ballsHtml = `<span style="font-size:12px;color:var(--text-light);margin-right:4px">前胆</span>${redDanHtml}<span style="font-size:12px;color:var(--text-light);margin:0 4px">前拖</span>${redTuoHtml}<span class="ball-sep"></span><span style="font-size:12px;color:var(--text-light);margin-right:4px">后胆</span>${blueDanHtml}<span style="font-size:12px;color:var(--text-light);margin:0 4px">后拖</span>${blueTuoHtml}`;
+        modeTag = ` <span style="font-size:11px;color:#9b59b6;background:#f5eef8;padding:2px 6px;border-radius:4px">胆拖</span>`;
+      } else {
+        // 单式、多注、复式选号
+        ballsHtml = r.front.map(n => `<span class="ball front">${String(n).padStart(2,'0')}</span>`).join('') +
+          `<span class="ball-sep"></span>` +
+          r.back.map(n => `<span class="ball back">${String(n).padStart(2,'0')}</span>`).join('');
+        modeTag = r.compound ? ` <span style="font-size:11px;color:#e67e22;background:#fff3e0;padding:2px 6px;border-radius:4px">复式</span>` : '';
+      }
+      
+      // 倍投信息
+      const multiplierTag = r.multiplier > 1 ? ` <span style="font-size:11px;color:#2980b9;background:#eaf2f8;padding:2px 6px;border-radius:4px">${r.multiplier}倍</span>` : '';
+
+      // 换号信息
+      let changeInfo = '';
+      if (r.changeCount > 0) {
+        changeInfo = `<div style="font-size:11px;color:#e67e22;margin-top:2px">🔄 已换号${r.changeCount}次，最后换号: ${r.changeDate}</div>`;
+      }
+
+      // 选号时间
+      const timeInfo = r.firstPickDate
+        ? `<span style="font-size:11px;color:var(--text-light)">首次选号: ${r.firstPickDate}${r.changeDate ? ' | 最后换号: ' + r.changeDate : ''}</span>`
+        : `<span style="font-size:11px;color:var(--text-light)">选号时间: ${r.date}</span>`;
+
+      // 中奖信息
+      let prizeHtml = '';
+      if (r._prizeChecked && r._prizeResult) {
+        const pr = r._prizeResult;
+        if (pr.name === '未中奖') {
+          prizeHtml = `<div class="mypicks-prize no-win">😔 未中奖</div>`;
+        } else {
+          prizeHtml = `<div class="mypicks-prize ${pr.level}">
+            🎉 中奖！<strong>${pr.name}</strong>
+            <span class="prize-amount">¥${pr.amount.toLocaleString()}</span>
+            ${pr.detail ? `<div style="font-size:11px;color:var(--text-light)">明细: ${pr.detail}</div>` : ''}
+          </div>`;
+        }
+      } else if (r._prizeChecked) {
+        prizeHtml = `<div class="mypicks-prize no-win">😔 未中奖</div>`;
+      }
+
+      return `<div class="mypicks-item">
+        <div class="mypicks-item-header">
+          <span>${timeInfo}</span>
+          <span style="font-size:12px;color:var(--text-light)">${modeLabel[r.mode] || r.mode}${modeTag}${multiplierTag}</span>
+          <button class="mypicks-delete" onclick="deleteMyPickByIssue('${issue}', ${r._index})" title="删除">✕</button>
+        </div>
+        <div class="mypicks-item-balls">${ballsHtml}</div>
+        ${changeInfo}
+        <div class="mypicks-item-info">
+          <span>注数: <span>${r.bets}</span></span>
+          <span>金额: <span style="color:#e67e22">¥${r.cost}</span></span>
+        </div>
+        ${prizeHtml}
+      </div>`;
+    }).join('');
+
+    return issueHeader + itemsHtml;
+  }).join('');
+
+  updateMyPicksSummary();
+}
+
+function updateMyPicksSummary() {
+  document.getElementById('mypicksTotalCount').textContent = myPicksHistory.length;
+  const totalInvest = myPicksHistory.reduce((s, r) => s + r.cost, 0);
+  document.getElementById('mypicksTotalInvest').textContent = '¥' + totalInvest.toLocaleString();
+
+  let checkedCount = 0;
+  let totalWin = 0;
+  myPicksHistory.forEach(r => {
+    if (r._prizeChecked) checkedCount++;
+    if (r._prizeResult && r._prizeResult.amount) totalWin += r._prizeResult.amount;
+  });
+  document.getElementById('mypicksCheckedCount').textContent = checkedCount;
+  document.getElementById('mypicksTotalWin').textContent = '¥' + totalWin.toLocaleString();
+}
+
+function deleteMyPick(index) {
+  if (!confirm('确认删除这条选号记录？')) return;
+  myPicksHistory.splice(index, 1);
+  saveMyPicks();
+  renderMyPicks();
+}
+
+// 按期号+索引删除
+function deleteMyPickByIssue(issue, index) {
+  // 在myPicksHistory中找到匹配的记录
+  const idx = myPicksHistory.findIndex((r, i) => i === index);
+  if (idx < 0) return;
+  if (!confirm(`确认删除第${issue}期的选号记录？`)) return;
+  myPicksHistory.splice(idx, 1);
+  saveMyPicks();
+  renderMyPicks();
+}
+
+function clearMyPicks() {
+  if (myPicksHistory.length === 0) return;
+  if (!confirm(`确认清空全部 ${myPicksHistory.length} 条选号记录？此操作不可恢复！`)) return;
+  myPicksHistory = [];
+  saveMyPicks();
+  renderMyPicks();
+}
+
+function checkAllMyPicks() {
+  if (myPicksHistory.length === 0) {
+    alert('暂无选号记录');
+    return;
+  }
+
+  let checkedAny = false;
+  myPicksHistory.forEach(r => {
+    // 规则版本检查：版本不匹配则强制重新核对
+    if (r._prizeRulesVersion !== PRIZE_RULES_VERSION) {
+      r._prizeChecked = false;
+      delete r._prizeResult;
+    }
+    if (r._prizeChecked) return; // 已经核对过的跳过
+
+    // Find the draw data for this record's issue
+    const draw = lotteryData.find(d => d.p === r.issue);
+    if (!draw) return; // 该期还没开奖数据
+
+    checkedAny = true;
+    r._prizeChecked = true;
+    r._prizeRulesVersion = PRIZE_RULES_VERSION;
+
+    const multiplier = r.multiplier || 1;
+
+    if (r.dantuo) {
+      // 胆拖选号
+      const { totalWin, winDetails } = checkDantuoPrize(r.redDan, r.redTuo, r.blueDan, r.blueTuo, draw.f, draw.b);
+      if (totalWin > 0) {
+        const winList = Object.entries(winDetails);
+        const topPrize = winList.sort((a, b) => b[1].amount - a[1].amount)[0];
+        r._prizeResult = {
+          name: topPrize[0] + (winList.length > 1 ? `等${winList.length}项` : ''),
+          amount: totalWin * multiplier,
+          level: topPrize[1].level,
+          detail: winList.map(([k, v]) => `${k}×${v.count}`).join('、')
+        };
+      }
+    } else if (r.compound) {
+      // 复式选号
+      const { totalWin, winDetails } = checkCompoundPrize(r.front, r.back, draw.f, draw.b);
+      if (totalWin > 0) {
+        const winList = Object.entries(winDetails);
+        const topPrize = winList.sort((a, b) => b[1].amount - a[1].amount)[0];
+        r._prizeResult = {
+          name: topPrize[0] + (winList.length > 1 ? `等${winList.length}项` : ''),
+          amount: totalWin * multiplier,
+          level: topPrize[1].level,
+          detail: winList.map(([k, v]) => `${k}×${v.count}`).join('、')
+        };
+      }
+    } else {
+      // 单式/多注
+      const result = checkPrizeForPick(r.front, r.back, draw.f, draw.b);
+      if (result) {
+        r._prizeResult = { name: result.name, amount: result.minAmount * multiplier, level: result.level };
+      }
+    }
+  });
+
+  if (!checkedAny) {
+    alert('所有记录已核对完毕，或暂无对应的开奖数据。');
+  } else {
+    saveMyPicks();
+  }
+  renderMyPicks();
+}
+
+function exportMyPicks() {
+  if (myPicksHistory.length === 0) {
+    alert('暂无选号记录可导出');
+    return;
+  }
+  const modeLabel = { single: '单式', multi: '多注', compound: '复式', dantuo: '胆拖' };
+  const text = myPicksHistory.map((r, i) => {
+    let numsDesc;
+    if (r.dantuo) {
+      const fd = (r.redDan || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const ft = (r.redTuo || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const bd = (r.blueDan || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const bt = (r.blueTuo || []).map(n => String(n).padStart(2,'0')).join(' ');
+      numsDesc = `前胆[${fd}] 前拖[${ft}] 后胆[${bd}] 后拖[${bt}]`;
+    } else {
+      const front = (r.front || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const back = (r.back || []).map(n => String(n).padStart(2,'0')).join(' ');
+      numsDesc = `红球[${front}] 蓝球[${back}]`;
+    }
+    let line = `${i + 1}. [${r.date}] 期号${r.issue || '--'} ${modeLabel[r.mode] || r.mode}: ${numsDesc} | ${r.bets}注 ¥${r.cost}`;
+    if (r.multiplier > 1) line += ` | ${r.multiplier}倍`;
+    if (r._prizeResult && r._prizeResult.amount) {
+      line += ` | 🎉 中奖: ${r._prizeResult.name} ¥${r._prizeResult.amount}`;
+    }
+    return line;
+  }).join('\n');
+  const totalInvest = myPicksHistory.reduce((s, r) => s + r.cost, 0);
+  const totalWin = myPicksHistory.reduce((s, r) => s + (r._prizeResult ? r._prizeResult.amount : 0), 0);
+  const fullText = `我的双色球选号记录\n导出时间: ${new Date().toLocaleString('zh-CN')}\n${'='.repeat(40)}\n${text}\n${'='.repeat(40)}\n累计投入: ¥${totalInvest}\n累计中奖: ¥${totalWin}\n净收益: ¥${totalWin - totalInvest}`;
+
+  navigator.clipboard.writeText(fullText).then(() => {
+    alert('选号记录已复制到剪贴板！');
+  }).catch(() => {
+    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `双色球选号记录_${new Date().toISOString().slice(0,10)}.txt`;
+    a.click();
+  });
+}
+
+// ==================== 初始化 ====================
+async function init() {
+  loadMyPicks();
+  updateModeDesc();
+  initCompoundConfig();
+  initDantuoConfig(); // 初始化胆拖配置
+  bindEvents();
+  // refreshLotteryData 内部会调用 refreshAllDataDrivenViews
+  await refreshLotteryData(false);
+}
+
+function bindEvents() {
+  // Tab switching
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Mode switching
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+      updateModeDesc();
+      showCompoundConfig();
+      clearSelection();
+    });
+  });
+
+  // Trend period selector
+  document.querySelectorAll('.trend-period').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.trend-period').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      trendPeriods = parseInt(btn.dataset.periods);
+      renderTrendAnalysis();
+    });
+  });
+}
+
+// ==================== 最新开奖展示 ====================
+function renderLatestDraw() {
+  const latest = lotteryData[0];
+  if (!latest) {
+    document.getElementById('latestPeriod').textContent = '数据加载中...';
+    document.getElementById('latestBalls').innerHTML = '';
+    return;
+  }
+  document.getElementById('latestPeriod').textContent = `第${latest.p}期`;
+  const ballsHtml = latest.f.map(n => `<span class="ball-mini front">${String(n).padStart(2,'0')}</span>`).join('') +
+    latest.b.map(n => `<span class="ball-mini back">${String(n).padStart(2,'0')}</span>`).join('');
+  document.getElementById('latestBalls').innerHTML = ballsHtml;
+}
+
+// ==================== 号码网格 ====================
+function renderNumberGrids() {
+  const redGrid = document.getElementById('redGrid');
+  const blueGrid = document.getElementById('blueGrid');
+  redGrid.innerHTML = '';
+  blueGrid.innerHTML = '';
+
+  const { frontMissing, backMissing } = getMissingAnalysis();
+
+  for (let i = 1; i <= 33; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'number-cell';
+    const m = frontMissing[i] || 0;
+    cell.innerHTML = `<div class="number-ball" data-num="${i}" data-area="front">${String(i).padStart(2,'0')}<span class="freq-tag"></span></div><div class="missing-label ${missingClass(m)}">遗漏${m}</div>`;
+    cell.addEventListener('click', () => toggleNumber(i, 'front'));
+    redGrid.appendChild(cell);
+  }
+
+  for (let i = 1; i <= 16; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'number-cell';
+    const m = backMissing[i] || 0;
+    cell.innerHTML = `<div class="number-ball" data-num="${i}" data-area="back">${String(i).padStart(2,'0')}<span class="freq-tag"></span></div><div class="missing-label ${missingClass(m)}">遗漏${m}</div>`;
+    cell.addEventListener('click', () => toggleNumber(i, 'back'));
+    blueGrid.appendChild(cell);
+  }
+}
+
+function missingClass(m) {
+  if (m === 0) return '';
+  if (m >= 12) return 'vhigh';
+  if (m >= 7) return 'high';
+  return 'mid';
+}
+
+// ==================== 胆拖选号网格 ====================
+function renderDantuoGrids() {
+  const configs = [
+    { id: 'redDanGrid', max: 33, role: 'redDan' },
+    { id: 'redTuoGrid', max: 33, role: 'redTuo' },
+    { id: 'blueDanGrid',  max: 16, role: 'blueDan'  },
+    { id: 'blueTuoGrid',  max: 16, role: 'blueTuo'  },
+  ];
+  configs.forEach(({ id, max, role }) => {
+    const grid = document.getElementById(id);
+    if (!grid) return;
+    grid.innerHTML = '';
+    for (let i = 1; i <= max; i++) {
+      const ball = document.createElement('div');
+      ball.className = 'number-ball';
+      ball.dataset.num = i;
+      ball.dataset.role = role;
+      ball.textContent = String(i).padStart(2, '0');
+      ball.addEventListener('click', () => toggleDantuoSelection(i, role));
+      grid.appendChild(ball);
+    }
+  });
+  updateDantuoGridsDisplay();
+}
+
+function toggleDantuoSelection(num, role) {
+  let mainSet, otherSet;
+  if (role === 'redDan') { mainSet = selectedRedDan; otherSet = selectedRedTuo; }
+  else if (role === 'redTuo') { mainSet = selectedRedTuo; otherSet = selectedRedDan; }
+  else if (role === 'blueDan')  { mainSet = selectedBlueDan;  otherSet = selectedBlueTuo; }
+  else if (role === 'blueTuo')  { mainSet = selectedBlueTuo;  otherSet = selectedBlueDan;  }
+
+  if (mainSet.has(num)) {
+    mainSet.delete(num);
+  } else {
+    otherSet.delete(num);
+    mainSet.add(num);
+  }
+
+  updateDantuoGridsDisplay();
+  updateDantuoPreview();
+  updateSelectionInfo();
+}
+
+function updateDantuoGridsDisplay() {
+  // 红球胆码网格
+  document.querySelectorAll('#redDanGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const isDan = selectedRedDan.has(num);
+    const isTuo = selectedRedTuo.has(num);
+    ball.classList.toggle('selected', isDan);
+    ball.classList.toggle('dan', isDan);
+    ball.classList.toggle('disabled', isTuo);
+    ball.title = isTuo ? '已在拖码中，点击可移回胆码' : '';
+  });
+  // 红球拖码网格
+  document.querySelectorAll('#redTuoGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const isDan = selectedRedDan.has(num);
+    const isTuo = selectedRedTuo.has(num);
+    ball.classList.toggle('selected', isTuo);
+    ball.classList.toggle('tuo', isTuo);
+    ball.classList.toggle('disabled', isDan);
+    ball.title = isDan ? '已在胆码中，点击可移回拖码' : '';
+  });
+  // 蓝球胆码网格
+  document.querySelectorAll('#blueDanGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const isDan = selectedBlueDan.has(num);
+    const isTuo = selectedBlueTuo.has(num);
+    ball.classList.toggle('selected', isDan);
+    ball.classList.toggle('dan-back', isDan);
+    ball.classList.toggle('disabled', isTuo);
+    ball.title = isTuo ? '已在拖码中，点击可移回胆码' : '';
+  });
+  // 蓝球拖码网格
+  document.querySelectorAll('#blueTuoGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const isDan = selectedBlueDan.has(num);
+    const isTuo = selectedBlueTuo.has(num);
+    ball.classList.toggle('selected', isTuo);
+    ball.classList.toggle('tuo-back', isTuo);
+    ball.classList.toggle('disabled', isDan);
+    ball.title = isDan ? '已在胆码中，点击可移回拖码' : '';
+  });
+}
+
+function toggleNumber(num, area) {
+  // 单式、多注、复式选号模式
+  const set = area === 'front' ? selectedRed : selectedBlue;
+  const maxFront = currentMode === 'single' ? 5 : (currentMode === 'compound' ? compoundRedCount : 35);
+  const maxBack = currentMode === 'single' ? 2 : (currentMode === 'compound' ? compoundBlueCount : 12);
+  const max = area === 'front' ? maxFront : maxBack;
+
+  if (set.has(num)) {
+    set.delete(num);
+  } else {
+    if (set.size >= max) {
+      const first = set.values().next().value;
+      set.delete(first);
+    }
+    set.add(num);
+  }
+
+  updateNumberDisplay();
+  updateSelectionInfo();
+}
+
+function toggleDantuoNumber(num, area) {
+  // 胆拖选号：点击号码球时，在胆码和拖码之间切换
+  if (area === 'front') {
+    // 红球：在胆码和拖码之间切换
+    if (selectedRedDan.has(num)) {
+      // 如果已经是胆码，移除胆码
+      selectedRedDan.delete(num);
+    } else if (selectedRedTuo.has(num)) {
+      // 如果已经是拖码，移除拖码
+      selectedRedTuo.delete(num);
+    } else {
+      // 如果都不是，添加为胆码（如果胆码数<4）或拖码
+      if (selectedRedDan.size < 4) {
+        selectedRedDan.add(num);
+      } else {
+        selectedRedTuo.add(num);
+      }
+    }
+  } else {
+    // 蓝球：在胆码和拖码之间切换
+    if (selectedBlueDan.has(num)) {
+      // 如果已经是胆码，移除胆码
+      selectedBlueDan.delete(num);
+    } else if (selectedBlueTuo.has(num)) {
+      // 如果已经是拖码，移除拖码
+      selectedBlueTuo.delete(num);
+    } else {
+      // 如果都不是，添加为胆码（如果胆码数<1）或拖码
+      if (selectedBlueDan.size < 1) {
+        selectedBlueDan.add(num);
+      } else {
+        selectedBlueTuo.add(num);
+      }
+    }
+  }
+  
+  updateDantuoPreview();
+}
+
+function updateNumberDisplay() {
+  // 只更新普通选号网格的球（有 data-area 属性的），跳过胆拖网格的球
+  document.querySelectorAll('.number-ball[data-area]').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const area = ball.dataset.area;
+    
+    if (currentMode === 'dantuo') {
+      // 胆拖选号模式：显示胆码和拖码
+      if (area === 'front') {
+        const isDan = selectedRedDan.has(num);
+        const isTuo = selectedRedTuo.has(num);
+        ball.classList.toggle('selected', isDan || isTuo);
+        ball.classList.toggle('front', isDan || isTuo);
+        ball.classList.toggle('dan', isDan); // 胆码样式
+        ball.classList.toggle('tuo', isTuo); // 拖码样式
+      } else {
+        const isDan = selectedBlueDan.has(num);
+        const isTuo = selectedBlueTuo.has(num);
+        ball.classList.toggle('selected', isDan || isTuo);
+        ball.classList.toggle('back', isDan || isTuo);
+        ball.classList.toggle('dan', isDan); // 胆码样式
+        ball.classList.toggle('tuo', isTuo); // 拖码样式
+      }
+    } else {
+      // 单式、多注、复式选号模式：清除胆拖高亮样式，避免切换模式后样式残留
+      ball.classList.remove('dan', 'tuo', 'dan-back', 'tuo-back');
+      const set = area === 'front' ? selectedRed : selectedBlue;
+      ball.classList.toggle('selected', set.has(num));
+      ball.classList.toggle('front', area === 'front' && set.has(num));
+      ball.classList.toggle('back', area === 'back' && set.has(num));
+    }
+  });
+}
+
+function updateModeDesc() {
+  const descs = {
+    single: '单式选号：红球选6个号码 + 蓝球选1个号码，组成1注。适合精准选号。',
+    multi: '多注选号：可一次生成多注号码，每注红球5个 + 蓝球2个。适合批量选号。',
+    compound: '复式选号：红球可选6-20个号码，蓝球可选3-11个号码，系统自动组合多注。覆盖面更广，但投入更大。',
+    dantuo: '胆拖选号：红球选1-4个胆码（必中）+ 至少(5-胆码数)个拖码，蓝球选0-1个胆码 + 。胆码固定，拖码组合，投入少于复式。'
+  };
+  document.getElementById('modeDesc').textContent = descs[currentMode];
+}
+
+function showCompoundConfig() {
+  const panel = document.getElementById('compoundConfig');
+  const dantuoPanel = document.getElementById('dantuoConfig');
+  const selectCard = document.getElementById('numberSelectCard');
+  panel.style.display = currentMode === 'compound' ? 'block' : 'none';
+  dantuoPanel.style.display = currentMode === 'dantuo' ? 'block' : 'none';
+
+  // 胆拖模式：隐藏正常选号卡片，渲染胆拖网格
+  if (currentMode === 'dantuo') {
+    if (selectCard) selectCard.style.display = 'none';
+    renderDantuoGrids();
+    updateDantuoPreview();
+    return;
+  } else {
+    if (selectCard) selectCard.style.display = '';
+  }
+
+  if (currentMode === 'compound') {
+    updateCompoundPreview();
+    document.getElementById('frontAreaHint').textContent = `（01-33，选${compoundRedCount}个，球下方显示遗漏期数）`;
+    document.getElementById('backAreaHint').textContent = `（01-16，选${compoundBlueCount}个，球下方显示遗漏期数）`;
+    document.getElementById('redTarget').textContent = compoundRedCount;
+    document.getElementById('blueTarget').textContent = compoundBlueCount;
+  } else {
+    document.getElementById('frontAreaHint').textContent = '（01-33，选6个，球下方显示遗漏期数）';
+    document.getElementById('backAreaHint').textContent = '（01-16，选1个，球下方显示遗漏期数）';
+    document.getElementById('redTarget').textContent = '5';
+    document.getElementById('blueTarget').textContent = '2';
+  }
+}
+
+function initCompoundConfig() {
+  const frontBtns = document.getElementById('redConfigBtns');
+  const backBtns = document.getElementById('blueConfigBtns');
+  const frontOptions = [5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20];
+  const backOptions = [2, 3, 4, 5, 6, 7, 8, 10, 12];
+
+  frontBtns.innerHTML = frontOptions.map(n =>
+    `<button class="config-btn ${n === compoundRedCount ? 'active' : ''}" data-n="${n}">${n}</button>`
+  ).join('');
+  backBtns.innerHTML = backOptions.map(n =>
+    `<button class="config-btn ${n === compoundBlueCount ? 'active' : ''}" data-n="${n}">${n}</button>`
+  ).join('');
+
+  frontBtns.querySelectorAll('.config-btn').forEach(btn => {
+    btn.addEventListener('click', () => setCompoundFront(parseInt(btn.dataset.n)));
+  });
+  backBtns.querySelectorAll('.config-btn').forEach(btn => {
+    btn.addEventListener('click', () => setCompoundBack(parseInt(btn.dataset.n)));
+  });
+
+  updateCompoundPreview();
+}
+
+function initDantuoConfig() {
+  // 胆拖选号不需要预设配置按钮，用户直接点击号码球选择胆码或拖码
+  updateDantuoPreview();
+}
+
+function updateDantuoPreview() {
+  const redDanCount = selectedRedDan.size;
+  const redTuoCount = selectedRedTuo.size;
+  const blueDanCount = selectedBlueDan.size;
+  const blueTuoCount = selectedBlueTuo.size;
+  
+  document.getElementById('redDanNum').textContent = redDanCount;
+  document.getElementById('redTuoNum').textContent = redTuoCount;
+  document.getElementById('blueDanNum').textContent = blueDanCount;
+  document.getElementById('blueTuoNum').textContent = blueTuoCount;
+  
+  // 更新所需拖码数
+  const redTuoNeed = 5 - redDanCount;
+  const blueTuoNeed = 2 - blueDanCount;
+  document.getElementById('redTuoNeed').textContent = redTuoNeed;
+  document.getElementById('blueTuoNeed').textContent = blueTuoNeed;
+  
+  // 计算注数
+  let bets = 0;
+  if (redDanCount >= 1 && redDanCount <= 4 && redTuoCount >= redTuoNeed &&
+      blueDanCount >= 0 && blueDanCount <= 1 && blueTuoCount >= blueTuoNeed) {
+    const frontComb = combination(redTuoCount, redTuoNeed);
+    const backComb = combination(blueTuoCount, blueTuoNeed);
+    bets = frontComb * backComb;
+  }
+  
+  // 获取倍投倍数
+  const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+  
+  document.getElementById('dantuoBets').textContent = bets;
+  document.getElementById('dantuoCost').textContent = '¥' + (bets * 2 * multiplier).toLocaleString();
+}
+
+function setCompoundFront(n) {
+  compoundRedCount = n;
+  document.getElementById('redConfigNum').textContent = n;
+  document.getElementById('frontAreaHint').textContent = `（01-33，选${n}个，球下方显示遗漏期数）`;
+  document.querySelectorAll('#redConfigBtns .config-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.n) === n);
+  });
+  // Trim selection if exceeds new limit
+  const arr = [...selectedRed];
+  while (arr.length > n) { selectedRed.delete(arr.pop()); }
+  updateNumberDisplay();
+  updateSelectionInfo();
+  updateCompoundPreview();
+}
+
+function setCompoundBack(n) {
+  compoundBlueCount = n;
+  document.getElementById('blueConfigNum').textContent = n;
+  document.getElementById('backAreaHint').textContent = `（01-16，选${n}个，球下方显示遗漏期数）`;
+  document.querySelectorAll('#blueConfigBtns .config-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.n) === n);
+  });
+  // Trim selection if exceeds new limit
+  const arr = [...selectedBlue];
+  while (arr.length > n) { selectedBlue.delete(arr.pop()); }
+  updateNumberDisplay();
+  updateSelectionInfo();
+  updateCompoundPreview();
+}
+
+function updateCompoundPreview() {
+  if (currentMode !== 'compound') return;
+  const bets = combination(compoundRedCount, 5) * combination(compoundBlueCount, 2);
+  document.getElementById('configBets').textContent = bets.toLocaleString();
+  document.getElementById('configCost').textContent = '¥' + (bets * 2).toLocaleString();
+}
+
+function updateSelectionInfo() {
+  if (currentMode === 'dantuo') {
+    // 胆拖选号模式
+    const redDanCount = selectedRedDan.size;
+    const redTuoCount = selectedRedTuo.size;
+    const blueDanCount = selectedBlueDan.size;
+    const blueTuoCount = selectedBlueTuo.size;
+    
+    document.getElementById('redCount').textContent = `胆${redDanCount}+拖${redTuoCount}`;
+    document.getElementById('blueCount').textContent = `胆${blueDanCount}+拖${blueTuoCount}`;
+    document.getElementById('redTarget').textContent = '?';
+    document.getElementById('blueTarget').textContent = '?';
+    
+    // 计算注数
+    let bets = 0;
+    if (redDanCount >= 1 && redDanCount <= 4 && redTuoCount >= (5 - redDanCount) &&
+        blueDanCount >= 0 && blueDanCount <= 1 && blueTuoCount >= (2 - blueDanCount)) {
+      const frontComb = combination(redTuoCount, 5 - redDanCount);
+      const backComb = combination(blueTuoCount, 2 - blueDanCount);
+      bets = frontComb * backComb;
+    }
+    
+    // 获取倍投倍数
+    const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+    
+    document.getElementById('betCount').textContent = bets;
+    document.getElementById('betCost').textContent = '¥' + (bets * 2 * multiplier).toLocaleString();
+  } else {
+    // 单式、多注、复式选号模式
+    const redTarget = currentMode === 'compound' ? compoundRedCount : 5;
+    const blueTarget = currentMode === 'compound' ? compoundBlueCount : 2;
+    document.getElementById('redCount').textContent = selectedRed.size;
+    document.getElementById('redTarget').textContent = redTarget;
+    document.getElementById('blueCount').textContent = selectedBlue.size;
+    document.getElementById('blueTarget').textContent = blueTarget;
+    
+    let bets = 0;
+    if (currentMode === 'single') {
+      bets = (selectedRed.size === 5 && selectedBlue.size === 2) ? 1 : 0;
+    } else if (currentMode === 'compound') {
+      if (selectedRed.size >= 5 && selectedBlue.size >= 2) {
+        bets = combination(selectedRed.size, 5) * combination(selectedBlue.size, 2);
+      }
+    } else if (currentMode === 'multi') {
+      bets = (selectedRed.size === 5 && selectedBlue.size === 2) ? 1 : 0;
+    }
+    
+    // 获取倍投倍数
+    const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+    
+    document.getElementById('betCount').textContent = bets;
+    document.getElementById('betCost').textContent = '¥' + (bets * 2 * multiplier).toLocaleString();
+  }
+}
+
+function combination(n, k) {
+  if (k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  let result = 1;
+  for (let i = 0; i < k; i++) {
+    result = result * (n - i) / (i + 1);
+  }
+  return Math.round(result);
+}
+
+// ==================== 智能生成 ====================
+function getFrequencyAnalysis(periods) {
+  const data = lotteryData.slice(0, Math.min(periods, lotteryData.length));
+  const frontFreq = {};
+  const backFreq = {};
+  for (let i = 1; i <= 33; i++) frontFreq[i] = 0;
+  for (let i = 1; i <= 16; i++) backFreq[i] = 0;
+
+  data.forEach(d => {
+    d.f.forEach(n => frontFreq[n]++);
+    d.b.forEach(n => backFreq[n]++);
+  });
+
+  return { frontFreq, backFreq, count: data.length };
+}
+
+function getMissingAnalysis() {
+  // 遗漏 = 从最新一期开始，连续多少期没有出现该号码
+  // 一旦找到该号码出现，停止计数
+  const frontMissing = {};
+  const backMissing = {};
+  const frontFound = {};
+  const backFound = {};
+  for (let i = 1; i <= 33; i++) { frontMissing[i] = 0; frontFound[i] = false; }
+  for (let i = 1; i <= 16; i++) { backMissing[i] = 0; backFound[i] = false; }
+
+  for (let i = 0; i < lotteryData.length; i++) {
+    const d = lotteryData[i];
+    for (let n = 1; n <= 35; n++) {
+      if (!frontFound[n]) {
+        if (d.f.includes(n)) { frontFound[n] = true; }
+        else { frontMissing[n]++; }
+      }
+    }
+    for (let n = 1; n <= 12; n++) {
+      if (!backFound[n]) {
+        if (d.b.includes(n)) { backFound[n] = true; }
+        else { backMissing[n]++; }
+      }
+    }
+  }
+
+  return { frontMissing, backMissing };
+}
+
+function smartGenerate() {
+  clearSelection();
+  const batchCount = parseInt(document.getElementById('batchGenCount').value) || 1;
+  const useHot = document.getElementById('useHot').checked;
+  const useCold = document.getElementById('useCold').checked;
+  const useMissing = document.getElementById('useMissing').checked;
+  const useRecent = document.getElementById('useRecent').checked;
+  const analysisPeriods = parseInt(document.getElementById('analysisPeriods').value);
+
+  const recentData = useRecent ? 10 : analysisPeriods;
+  const { frontFreq, backFreq } = getFrequencyAnalysis(analysisPeriods);
+  const recent = getFrequencyAnalysis(recentData);
+  const { frontMissing, backMissing } = getMissingAnalysis();
+
+  // Build weighted pool for front
+  const frontWeights = {};
+  for (let i = 1; i <= 33; i++) {
+    let w = 1;
+    if (useHot) w += frontFreq[i] * 0.5;
+    if (useRecent) w += recent.frontFreq[i] * 0.8;
+    if (useCold) {
+      const avgFreq = analysisPeriods * 5 / 35;
+      if (frontFreq[i] < avgFreq * 0.5) w += 2;
+    }
+    if (useMissing) w += frontMissing[i] * 0.3;
+    frontWeights[i] = Math.max(0.1, w);
+  }
+
+  const backWeights = {};
+  for (let i = 1; i <= 16; i++) {
+    let w = 1;
+    if (useHot) w += backFreq[i] * 0.5;
+    if (useRecent) w += recent.backFreq[i] * 0.8;
+    if (useCold) {
+      const avgFreq = analysisPeriods * 2 / 12;
+      if (backFreq[i] < avgFreq * 0.5) w += 2;
+    }
+    if (useMissing) w += backMissing[i] * 0.3;
+    backWeights[i] = Math.max(0.1, w);
+  }
+
+  const redCount = currentMode === 'compound' ? compoundRedCount : 5;
+  const blueCount = currentMode === 'compound' ? compoundBlueCount : 2;
+
+  // Generate batchCount bets
+  for (let i = 0; i < batchCount; i++) {
+    const frontNums = weightedSelect(frontWeights, redCount);
+    const backNums = weightedSelect(backWeights, blueCount);
+    const isCompound = currentMode === 'compound';
+    const bets = isCompound ? combination(frontNums.length, 5) * combination(backNums.length, 2) : 1;
+    resultsList.push({ front: frontNums, back: backNums, bets, cost: bets * 2, compound: isCompound });
+  }
+
+  // Display first bet on the grid
+  if (resultsList.length > 0) {
+    const first = resultsList[resultsList.length - batchCount];
+    first.front.forEach(n => selectedRed.add(n));
+    first.back.forEach(n => selectedBlue.add(n));
+  }
+
+  updateNumberDisplay();
+  updateSelectionInfo();
+  renderResults();
+  showFreqOnBalls(frontFreq, backFreq);
+}
+
+function weightedSelect(weights, count) {
+  const entries = Object.entries(weights).map(([k, v]) => [parseInt(k), v]);
+  const selected = [];
+  const pool = [...entries];
+
+  for (let i = 0; i < count; i++) {
+    const total = pool.reduce((s, [, w]) => s + w, 0);
+    let r = Math.random() * total;
+    for (let j = 0; j < pool.length; j++) {
+      r -= pool[j][1];
+      if (r <= 0) {
+        selected.push(pool[j][0]);
+        pool.splice(j, 1);
+        break;
+      }
+    }
+  }
+  return selected.sort((a, b) => a - b);
+}
+
+function showFreqOnBalls(frontFreq, backFreq) {
+  document.querySelectorAll('#redGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const freq = frontFreq[num] || 0;
+    ball.classList.add('show-freq');
+    ball.querySelector('.freq-tag').textContent = freq;
+  });
+  document.querySelectorAll('#blueGrid .number-ball').forEach(ball => {
+    const num = parseInt(ball.dataset.num);
+    const freq = backFreq[num] || 0;
+    ball.classList.add('show-freq');
+    ball.querySelector('.freq-tag').textContent = freq;
+  });
+}
+
+function randomGenerate() {
+  clearSelection();
+  const batchCount = parseInt(document.getElementById('batchGenCount').value) || 1;
+
+  if (currentMode === 'multi') {
+    for (let i = 0; i < batchCount; i++) {
+      const front = randomPick(35, 5);
+      const back = randomPick(12, 2);
+      resultsList.push({ front, back, bets: 1, cost: 2 });
+    }
+    renderResults();
+    return;
+  }
+
+  const redCount = currentMode === 'compound' ? compoundRedCount : 5;
+  const blueCount = currentMode === 'compound' ? compoundBlueCount : 2;
+
+  // Generate batchCount bets, all pushed to resultsList
+  for (let i = 0; i < batchCount; i++) {
+    const frontNums = randomPick(35, redCount);
+    const backNums = randomPick(12, blueCount);
+    const isCompound = currentMode === 'compound';
+    const bets = isCompound ? combination(frontNums.length, 5) * combination(backNums.length, 2) : 1;
+    resultsList.push({ front: frontNums, back: backNums, bets, cost: bets * 2, compound: isCompound });
+  }
+
+  // Display first bet on the grid
+  if (resultsList.length > 0 && batchCount > 0) {
+    const first = resultsList[resultsList.length - batchCount];
+    first.front.forEach(n => selectedRed.add(n));
+    first.back.forEach(n => selectedBlue.add(n));
+  }
+
+  updateNumberDisplay();
+  updateSelectionInfo();
+  renderResults();
+}
+
+function randomPick(max, count) {
+  const arr = [];
+  while (arr.length < count) {
+    const n = Math.floor(Math.random() * max) + 1;
+    if (!arr.includes(n)) arr.push(n);
+  }
+  return arr.sort((a, b) => a - b);
+}
+
+function clearSelection() {
+  selectedRed.clear();
+  selectedBlue.clear();
+  // 同时清理胆拖选号数据
+  selectedRedDan.clear();
+  selectedRedTuo.clear();
+  selectedBlueDan.clear();
+  selectedBlueTuo.clear();
+  updateNumberDisplay();
+  updateDantuoGridsDisplay();
+  updateSelectionInfo();
+  document.querySelectorAll('.number-ball').forEach(b => b.classList.remove('show-freq'));
+}
+
+// ==================== 选号列表 ====================
+function updateSaveIssueHint() {
+  const el = document.getElementById('saveIssueHint');
+  if (!el) return;
+  const upcoming = getUpcomingIssue();
+  const issueDrawn = isIssueDrawn(upcoming);
+  if (issueDrawn) {
+    el.innerHTML = `<span style="color:#e74c3c">⚠️ 第${upcoming}期已开奖，保存后可在"我的选号"核对</span>`;
+  } else {
+    el.innerHTML = `<span style="color:#27ae60">📌 当前选号为期号 <b>${upcoming}</b>，保存后可在"我的选号"管理</span>`;
+  }
+}
+
+function saveToMyPicks() {
+  if (currentMode === 'dantuo') {
+    // 胆拖选号模式
+    const redDanArr = [...selectedRedDan].sort((a, b) => a - b);
+    const redTuoArr = [...selectedRedTuo].sort((a, b) => a - b);
+    const blueDanArr = [...selectedBlueDan].sort((a, b) => a - b);
+    const blueTuoArr = [...selectedBlueTuo].sort((a, b) => a - b);
+    
+    // 验证胆拖选号
+    if (redDanArr.length < 1 || redDanArr.length > 4) {
+      alert('胆拖选号需要红球胆码1-4个');
+      return;
+    }
+    if (redTuoArr.length < (5 - redDanArr.length)) {
+      alert(`胆拖选号需要红球拖码至少${5 - redDanArr.length}个`);
+      return;
+    }
+    if (blueDanArr.length > 1) {
+      alert('胆拖选号蓝球胆码最多1个');
+      return;
+    }
+    if (blueTuoArr.length < (2 - blueDanArr.length)) {
+      alert(`胆拖选号需要蓝球拖码至少${2 - blueDanArr.length}个`);
+      return;
+    }
+    
+    // 计算注数
+    const bets = combination(redTuoArr.length, 5 - redDanArr.length) * combination(blueTuoArr.length, 2 - blueDanArr.length);
+    
+    // 获取倍投倍数
+    const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+    
+    const upcomingIssue = getUpcomingIssue();
+    addToMyPicks(redDanArr, blueDanArr, redTuoArr, blueTuoArr, 'dantuo', bets, bets * 2 * multiplier, true, multiplier);
+  } else {
+    // 单式、多注、复式选号模式
+    const frontArr = [...selectedRed].sort((a, b) => a - b);
+    const backArr = [...selectedBlue].sort((a, b) => a - b);
+
+    if (frontArr.length === 0 && backArr.length === 0) {
+      alert('请先选择号码');
+      return;
+    }
+
+    const upcomingIssue = getUpcomingIssue();
+    
+    // 获取倍投倍数
+    const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+
+    if (currentMode === 'single') {
+      if (frontArr.length !== 5 || backArr.length !== 2) {
+        alert('单式选号需要红球5个 + 蓝球1个号码');
+        return;
+      }
+      const existSingle = myPicksHistory.find(r => r.issue === upcomingIssue && !r._prizeChecked);
+      if (existSingle && !confirm(`你已有第${upcomingIssue}期的选号，确认替换？`)) return;
+      addToMyPicks(frontArr, backArr, [], [], 'single', 1, 2 * multiplier, false, multiplier);
+    } else if (currentMode === 'compound') {
+      if (frontArr.length < 5 || backArr.length < 2) {
+        alert(`复式选号需要红球至少5个 + 蓝球至少1个号码（已配置红球${compoundRedCount}个 + 蓝球${compoundBlueCount}个）`);
+        return;
+      }
+      const bets = combination(frontArr.length, 5) * combination(backArr.length, 2);
+      const existComp = myPicksHistory.find(r => r.issue === upcomingIssue && !r._prizeChecked);
+      if (existComp && !confirm(`你已有第${upcomingIssue}期的选号，确认替换？`)) return;
+      addToMyPicks(frontArr, backArr, [], [], 'compound', bets, bets * 2 * multiplier, true, multiplier);
+    } else if (currentMode === 'multi') {
+      if (frontArr.length !== 5 || backArr.length !== 2) {
+        alert('请先选择5个红球 + 2个蓝球号码');
+        return;
+      }
+      addToMyPicks(frontArr, backArr, [], [], 'multi', 1, 2 * multiplier, false, multiplier);
+    }
+  }
+
+  clearSelection();
+  // 切换到我的选号tab查看
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="mypicks"]').classList.add('active');
+  document.getElementById('tab-mypicks').classList.add('active');
+}
+
+function addSelection() {
+  if (currentMode === 'dantuo') {
+    // 胆拖选号模式
+    const redDanArr = [...selectedRedDan].sort((a, b) => a - b);
+    const redTuoArr = [...selectedRedTuo].sort((a, b) => a - b);
+    const blueDanArr = [...selectedBlueDan].sort((a, b) => a - b);
+    const blueTuoArr = [...selectedBlueTuo].sort((a, b) => a - b);
+    
+    // 验证胆拖选号
+    if (redDanArr.length < 1 || redDanArr.length > 4) {
+      alert('胆拖选号需要红球胆码1-4个');
+      return;
+    }
+    if (redTuoArr.length < (5 - redDanArr.length)) {
+      alert(`胆拖选号需要红球拖码至少${5 - redDanArr.length}个`);
+      return;
+    }
+    if (blueDanArr.length > 1) {
+      alert('胆拖选号蓝球胆码最多1个');
+      return;
+    }
+    if (blueTuoArr.length < (2 - blueDanArr.length)) {
+      alert(`胆拖选号需要蓝球拖码至少${2 - blueDanArr.length}个`);
+      return;
+    }
+    
+    // 计算注数
+    const bets = combination(redTuoArr.length, 5 - redDanArr.length) * combination(blueTuoArr.length, 2 - blueDanArr.length);
+    
+    // 获取倍投倍数（胆拖模式用 dantuoMultiplierSelect）
+    const multiplierSelectEl = document.getElementById('dantuoMultiplierSelect') || document.getElementById('multiplierSelect');
+    const multiplier = parseInt(multiplierSelectEl.value) || 1;
+    
+    resultsList.push({ 
+      redDan: redDanArr, 
+      redTuo: redTuoArr,
+      blueDan: blueDanArr, 
+      blueTuo: blueTuoArr,
+      bets, 
+      cost: bets * 2 * multiplier,
+      compound: false,
+      dantuo: true,
+      multiplier: multiplier
+    });
+  } else {
+    // 单式、多注、复式选号模式
+    const frontArr = [...selectedRed].sort((a, b) => a - b);
+    const backArr = [...selectedBlue].sort((a, b) => a - b);
+
+    if (currentMode === 'single') {
+      if (frontArr.length !== 5 || backArr.length !== 2) {
+        alert('单式选号需要红球5个 + 蓝球1个号码');
+        return;
+      }
+      // 获取倍投倍数
+      const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+      resultsList.push({ front: frontArr, back: backArr, bets: 1, cost: 2 * multiplier, multiplier: multiplier });
+    } else if (currentMode === 'compound') {
+      if (frontArr.length < 5 || backArr.length < 2) {
+        alert(`复式选号需要红球至少5个 + 蓝球至少1个号码（已配置红球${compoundRedCount}个 + 蓝球${compoundBlueCount}个）`);
+        return;
+      }
+      const bets = combination(frontArr.length, 5) * combination(backArr.length, 2);
+      if (bets > 10000) {
+        if (!confirm(`复式选号将产生 ${bets.toLocaleString()} 注，共 ¥${(bets * 2).toLocaleString()}，确认添加？`)) return;
+      }
+      // 获取倍投倍数
+      const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+      resultsList.push({ front: frontArr, back: backArr, bets, cost: bets * 2 * multiplier, compound: true, multiplier: multiplier });
+    } else if (currentMode === 'multi') {
+      if (frontArr.length !== 5 || backArr.length !== 2) {
+        alert('请先选择5个红球 + 2个蓝球号码');
+        return;
+      }
+      // 获取倍投倍数
+      const multiplier = parseInt(document.getElementById('multiplierSelect').value) || 1;
+      resultsList.push({ front: frontArr, back: backArr, bets: 1, cost: 2 * multiplier, multiplier: multiplier });
+    }
+  }
+
+  renderResults();
+  clearSelection();
+}
+
+function renderResults() {
+  const list = document.getElementById('resultsList');
+  const totalBar = document.getElementById('totalBar');
+
+  if (resultsList.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📝</div><div>暂无选号，请选择号码后点击"添加到选号列表"</div></div>`;
+    totalBar.style.display = 'none';
+    return;
+  }
+
+  list.innerHTML = resultsList.map((r, i) => {
+    let ballsHtml = '';
+    let modeTag = '';
+    
+    if (r.dantuo) {
+      // 胆拖选号
+      const redDanHtml = r.redDan.map(n => `<span class="ball front dan">${String(n).padStart(2,'0')}</span>`).join('');
+      const redTuoHtml = r.redTuo.map(n => `<span class="ball front tuo">${String(n).padStart(2,'0')}</span>`).join('');
+      const blueDanHtml = r.blueDan.map(n => `<span class="ball back dan">${String(n).padStart(2,'0')}</span>`).join('');
+      const blueTuoHtml = r.blueTuo.map(n => `<span class="ball back tuo">${String(n).padStart(2,'0')}</span>`).join('');
+      
+      ballsHtml = `<span style="font-size:12px;color:var(--text-light);margin-right:4px">前胆</span>${redDanHtml}<span style="font-size:12px;color:var(--text-light);margin:0 4px">前拖</span>${redTuoHtml}<span class="ball-sep"></span><span style="font-size:12px;color:var(--text-light);margin-right:4px">后胆</span>${blueDanHtml}<span style="font-size:12px;color:var(--text-light);margin:0 4px">后拖</span>${blueTuoHtml}`;
+      modeTag = ` <span style="font-size:11px;color:#9b59b6;background:#f5eef8;padding:2px 6px;border-radius:4px">胆拖</span>`;
+    } else {
+      // 单式、多注、复式选号
+      ballsHtml = r.front.map(n => `<span class="ball front">${String(n).padStart(2,'0')}</span>`).join('') +
+        `<span class="ball-sep"></span>` +
+        r.back.map(n => `<span class="ball back">${String(n).padStart(2,'0')}</span>`).join('');
+      modeTag = r.compound ? ` <span style="font-size:11px;color:#e67e22;background:#fff3e0;padding:2px 6px;border-radius:4px">复式</span>` : '';
+    }
+    
+    // 倍投信息
+    const multiplierTag = r.multiplier > 1 ? ` <span style="font-size:11px;color:#2980b9;background:#eaf2f8;padding:2px 6px;border-radius:4px">${r.multiplier}倍</span>` : '';
+    
+    return `<div class="result-item">
+      <span class="idx">${i + 1}.</span>
+      <div class="balls">${ballsHtml}</div>
+      ${modeTag}
+      ${multiplierTag}
+      <span class="cost">${r.bets}注 <span class="amount">¥${r.cost}</span></span>
+      <button class="del-btn" onclick="removeResult(${i})">✕</button>
+    </div>`;
+  }).join('');
+
+  const totalCost = resultsList.reduce((s, r) => s + r.cost, 0);
+  const totalBets = resultsList.reduce((s, r) => s + r.bets, 0);
+  document.getElementById('totalCost').textContent = `¥${totalCost}（${totalBets}注）`;
+  totalBar.style.display = 'flex';
+}
+
+function removeResult(idx) {
+  resultsList.splice(idx, 1);
+  renderResults();
+}
+
+function clearResults() {
+  resultsList = [];
+  renderResults();
+}
+
+function saveResultsToMyPicks() {
+  if (resultsList.length === 0) {
+    alert('暂无选号可保存');
+    return;
+  }
+  const upcomingIssue = getUpcomingIssue();
+
+  // 先移除当期已有的所有待开奖记录（换号逻辑：整批替换）
+  const removedCount = myPicksHistory.filter(r => r.issue === upcomingIssue && !r._prizeChecked).length;
+  myPicksHistory = myPicksHistory.filter(r => !(r.issue === upcomingIssue && !r._prizeChecked));
+
+  // 批量添加所有新选号
+  const now = new Date().toLocaleString('zh-CN');
+  const firstPickDate = removedCount > 0
+    ? (myPicksHistory.find(r => r.issue === upcomingIssue)?.firstPickDate || now)
+    : now;
+  const existingIssueRecords = myPicksHistory.filter(r => r.issue === upcomingIssue);
+  const changeCountBase = removedCount > 0 ? Math.max(...existingIssueRecords.map(r => r.changeCount || 0), 0) : 0;
+
+  resultsList.forEach((r, i) => {
+    const record = {
+      id: Date.now() + i,
+      date: now,
+      issue: upcomingIssue,
+      bets: r.bets,
+      cost: r.cost,
+      multiplier: r.multiplier || 1,
+      firstPickDate: firstPickDate,
+      changeDate: removedCount > 0 ? now : undefined,
+      changeCount: removedCount > 0 ? changeCountBase + 1 : 0,
+      batchId: Date.now() // 标记同批生成
+    };
+    
+    if (r.dantuo) {
+      // 胆拖选号
+      record.redDan = r.redDan;
+      record.redTuo = r.redTuo;
+      record.blueDan = r.blueDan;
+      record.blueTuo = r.blueTuo;
+      record.mode = 'dantuo';
+      record.dantuo = true;
+    } else {
+      // 单式、多注、复式选号
+      record.front = r.front;
+      record.back = r.back;
+      record.mode = r.compound ? 'compound' : 'single';
+      record.compound = r.compound || false;
+    }
+    
+    myPicksHistory.unshift(record);
+  });
+
+  saveMyPicks();
+  renderMyPicks();
+
+  const msg = removedCount > 0
+    ? `已替换第${upcomingIssue}期选号：${resultsList.length}注（原${removedCount}条记录已清除）`
+    : `已保存第${upcomingIssue}期选号：${resultsList.length}注`;
+  alert(msg);
+
+  // 切换到我的选号tab查看
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('[data-tab="mypicks"]').classList.add('active');
+  document.getElementById('tab-mypicks').classList.add('active');
+}
+
+function exportResults() {
+  if (resultsList.length === 0) {
+    alert('暂无选号可导出');
+    return;
+  }
+  const text = resultsList.map((r, i) => {
+    let numsDesc;
+    if (r.dantuo) {
+      const fd = (r.redDan || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const ft = (r.redTuo || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const bd = (r.blueDan || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const bt = (r.blueTuo || []).map(n => String(n).padStart(2,'0')).join(' ');
+      numsDesc = `前胆[${fd}] 前拖[${ft}] 后胆[${bd}] 后拖[${bt}]`;
+    } else {
+      const front = (r.front || []).map(n => String(n).padStart(2,'0')).join(' ');
+      const back = (r.back || []).map(n => String(n).padStart(2,'0')).join(' ');
+      numsDesc = `红球[${front}] 蓝球[${back}]`;
+    }
+    return `第${i+1}注: ${numsDesc} | ${r.bets}注 ¥${r.cost}${r.multiplier > 1 ? ' ' + r.multiplier + '倍' : ''}`;
+  }).join('\n');
+  const totalCost = resultsList.reduce((s, r) => s + r.cost, 0);
+  const currentIssue = lotteryData.length > 0 ? lotteryData[0].p : '--';
+  const fullText = `双色球选号清单\n生成时间: ${new Date().toLocaleString('zh-CN')}\n最新一期: 第${currentIssue}期\n${'='.repeat(40)}\n${text}\n${'='.repeat(40)}\n合计: ${resultsList.reduce((s,r)=>s+r.bets,0)}注 ¥${totalCost}`;
+
+  navigator.clipboard.writeText(fullText).then(() => {
+    alert('选号清单已复制到剪贴板！');
+  }).catch(() => {
+    const blob = new Blob([fullText], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `双色球选号_${currentIssue}.txt`;
+    a.click();
+  });
+}
+
+// ==================== 走势分析 ====================
+function renderTrendAnalysis() {
+  const data = lotteryData.slice(0, Math.min(trendPeriods, lotteryData.length));
+  const { frontFreq, backFreq } = getFrequencyAnalysis(trendPeriods);
+
+  // Hot/Cold
+  const frontSorted = Object.entries(frontFreq).sort((a, b) => b[1] - a[1]);
+  const backSorted = Object.entries(backFreq).sort((a, b) => b[1] - a[1]);
+
+  const frontHot = frontSorted.slice(0, 10);
+  const frontCold = frontSorted.slice(-10).reverse();
+  const backHot = backSorted.slice(0, 6);
+  const backCold = backSorted.slice(-6).reverse();
+
+  document.getElementById('frontHot').innerHTML = frontHot.map(([n, c]) =>
+    `<div class="ball-sm hot">${String(n).padStart(2,'0')}<span style="position:absolute;bottom:-12px;font-size:9px;color:#e74c3c">${c}</span></div>`
+  ).join('');
+
+  document.getElementById('frontCold').innerHTML = frontCold.map(([n, c]) =>
+    `<div class="ball-sm cold">${String(n).padStart(2,'0')}<span style="position:absolute;bottom:-12px;font-size:9px;color:#3498db">${c}</span></div>`
+  ).join('');
+
+  document.getElementById('backHot').innerHTML = backHot.map(([n, c]) =>
+    `<div class="ball-sm back">${String(n).padStart(2,'0')}<span style="position:absolute;bottom:-12px;font-size:9px;color:#27ae60">${c}</span></div>`
+  ).join('');
+
+  document.getElementById('backCold').innerHTML = backCold.map(([n, c]) =>
+    `<div class="ball-sm cold">${String(n).padStart(2,'0')}<span style="position:absolute;bottom:-12px;font-size:9px;color:#3498db">${c}</span></div>`
+  ).join('');
+
+  // Frequency tables
+  renderFreqTable('frontFreqTable', frontFreq, 35, data.length, 'front');
+  renderFreqTable('backFreqTable', backFreq, 12, data.length, 'back');
+
+  // Missing analysis
+  const { frontMissing, backMissing } = getMissingAnalysis();
+  renderMissing('frontMissing', frontMissing, 35, 'front');
+  renderMissing('backMissing', backMissing, 12, 'back');
+
+  // Trend chart
+  renderTrendChart(data);
+
+  // Stats
+  renderStats(data);
+}
+
+function renderFreqTable(id, freq, max, total, area) {
+  const table = document.getElementById(id);
+  const maxFreq = Math.max(...Object.values(freq));
+  const rows = Math.ceil(max / 7);
+
+  let html = '<tr><th>号码</th><th>出现次数</th><th>频率</th><th>分布</th></tr>';
+  for (let i = 1; i <= max; i++) {
+    const count = freq[i] || 0;
+    const pct = total > 0 ? (count / total * 100).toFixed(1) : 0;
+    const barWidth = maxFreq > 0 ? (count / maxFreq * 80) : 0;
+    html += `<tr>
+      <td class="num-cell" style="color:${area === 'front' ? '#e74c3c' : '#27ae60'}">${String(i).padStart(2,'0')}</td>
+      <td>${count}</td>
+      <td>${pct}%</td>
+      <td><span class="freq-bar ${area}" style="width:${barWidth}px"></span></td>
+    </tr>`;
+  }
+  table.innerHTML = html;
+}
+
+function renderMissing(id, missing, max, area) {
+  const container = document.getElementById(id);
+  const entries = Object.entries(missing).map(([k, v]) => [parseInt(k), v]);
+  const sorted = entries.sort((a, b) => b[1] - a[1]);
+  const maxMissing = sorted[0][1];
+
+  container.innerHTML = entries.sort((a, b) => a[0] - b[0]).map(([n, m]) => {
+    const isHot = m >= maxMissing * 0.7 && m > 0;
+    return `<div class="missing-item ${isHot ? 'hot' : ''}">
+      <div class="num ${area}">${String(n).padStart(2,'0')}</div>
+      <div class="missing">遗漏 <span class="val">${m}</span> 期</div>
+    </div>`;
+  }).join('');
+}
+
+function renderTrendChart(data) {
+  const container = document.getElementById('trendChart');
+  const reversed = [...data].reverse();
+  const maxSum = Math.max(...reversed.map(d => d.f.reduce((s, n) => s + n, 0)));
+
+  container.innerHTML = `<div class="trend-chart-inner">${reversed.map(d => {
+    const sum = d.f.reduce((s, n) => s + n, 0);
+    const height = (sum / maxSum * 120);
+    return `<div class="trend-bar-wrap">
+      <div class="trend-bar front" style="height:${height}px" title="红球和值: ${sum}"></div>
+      <div class="trend-bar-label">${d.p.slice(-3)}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderStats(data) {
+  // Odd/Even ratio
+  const oddEven = {};
+  data.forEach(d => {
+    const odd = d.f.filter(n => n % 2 === 1).length;
+    const even = 5 - odd;
+    const key = `${odd}:${even}`;
+    oddEven[key] = (oddEven[key] || 0) + 1;
+  });
+
+  document.getElementById('oddEvenStats').innerHTML = Object.entries(oddEven)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee">
+      <span>奇偶比 ${k}</span><span style="font-weight:700;color:#e74c3c">${v}次</span></div>`).join('');
+
+  // Big/Small ratio (>=18 is big)
+  const bigSmall = {};
+  data.forEach(d => {
+    const big = d.f.filter(n => n >= 18).length;
+    const small = 5 - big;
+    const key = `${big}:${small}`;
+    bigSmall[key] = (bigSmall[key] || 0) + 1;
+  });
+
+  document.getElementById('bigSmallStats').innerHTML = Object.entries(bigSmall)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee">
+      <span>大小比 ${k}</span><span style="font-weight:700;color:#e74c3c">${v}次</span></div>`).join('');
+
+  // Sum distribution
+  const sums = data.map(d => d.f.reduce((s, n) => s + n, 0));
+  const sumRanges = { '60以下': 0, '60-80': 0, '81-100': 0, '101-120': 0, '120以上': 0 };
+  sums.forEach(s => {
+    if (s < 60) sumRanges['60以下']++;
+    else if (s <= 80) sumRanges['60-80']++;
+    else if (s <= 100) sumRanges['81-100']++;
+    else if (s <= 120) sumRanges['101-120']++;
+    else sumRanges['120以上']++;
+  });
+
+  document.getElementById('sumStats').innerHTML = Object.entries(sumRanges)
+    .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee">
+      <span>和值 ${k}</span><span style="font-weight:700;color:#e74c3c">${v}次</span></div>`).join('');
+
+  // Zone distribution (1-12, 13-23, 24-35)
+  const zones = {};
+  data.forEach(d => {
+    const z1 = d.f.filter(n => n <= 12).length;
+    const z2 = d.f.filter(n => n >= 13 && n <= 23).length;
+    const z3 = d.f.filter(n => n >= 24).length;
+    const key = `${z1}:${z2}:${z3}`;
+    zones[key] = (zones[key] || 0) + 1;
+  });
+
+  document.getElementById('zoneStats').innerHTML = Object.entries(zones)
+    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #eee">
+      <span>三区比 ${k}</span><span style="font-weight:700;color:#e74c3c">${v}次</span></div>`).join('');
+}
+
+// ==================== 历史开奖 ====================
+function renderHistory() {
+  const search = document.getElementById('searchInput')?.value.trim() || '';
+  let filtered = lotteryData;
+  if (search) {
+    filtered = lotteryData.filter(d => d.p.includes(search));
+  }
+
+  document.getElementById('historyCount').textContent = `共${filtered.length}期`;
+
+  const totalPages = Math.ceil(filtered.length / historyPageSize);
+  if (historyPage > totalPages) historyPage = 1;
+  const start = (historyPage - 1) * historyPageSize;
+  const pageData = filtered.slice(start, start + historyPageSize);
+
+  const body = document.getElementById('historyBody');
+  body.innerHTML = pageData.map(d => {
+    const sum = d.f.reduce((s, n) => s + n, 0);
+    const odd = d.f.filter(n => n % 2 === 1).length;
+    const span = Math.max(...d.f) - Math.min(...d.f);
+    const balls = d.f.map(n => `<span class="ball-xs front">${String(n).padStart(2,'0')}</span>`).join('') +
+      `<span class="sep-xs"></span>` +
+      d.b.map(n => `<span class="ball-xs back">${String(n).padStart(2,'0')}</span>`).join('');
+    return `<tr>
+      <td class="period-cell">${d.p}</td>
+      <td>${d.d}</td>
+      <td><div class="balls-cell">${balls}</div></td>
+      <td>${sum}</td>
+      <td>${odd}:${5-odd}</td>
+      <td>${span}</td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const pag = document.getElementById('pagination');
+  if (totalPages <= 1) {
+    pag.innerHTML = '';
+    return;
+  }
+  let pagHtml = `<button onclick="goHistoryPage(1)" ${historyPage === 1 ? 'disabled' : ''}>首页</button>`;
+  pagHtml += `<button onclick="goHistoryPage(${historyPage - 1})" ${historyPage === 1 ? 'disabled' : ''}>上一页</button>`;
+
+  const startPage = Math.max(1, historyPage - 2);
+  const endPage = Math.min(totalPages, historyPage + 2);
+  for (let i = startPage; i <= endPage; i++) {
+    pagHtml += `<button onclick="goHistoryPage(${i})" class="${i === historyPage ? 'active' : ''}">${i}</button>`;
+  }
+
+  pagHtml += `<button onclick="goHistoryPage(${historyPage + 1})" ${historyPage === totalPages ? 'disabled' : ''}>下一页</button>`;
+  pagHtml += `<button onclick="goHistoryPage(${totalPages})" ${historyPage === totalPages ? 'disabled' : ''}>末页</button>`;
+  pag.innerHTML = pagHtml;
+}
+
+function goHistoryPage(page) {
+  historyPage = page;
+  renderHistory();
+}
+
+// ==================== 自动选号（用户请求）====================
+function autoSelectForUser() {
+  // 清掉旧的自动选号记录，避免重复
+  loadMyPicks();
+  myPicksHistory = myPicksHistory.filter(r => !r._autoGen);
+  saveMyPicks();
+
+  // 工具函数：生成不重复的随机数字数组
+  function randNums(min, max, count) {
+    const pool = [];
+    for (let i = min; i <= max; i++) pool.push(i);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, count).sort((a, b) => a - b);
+  }
+
+  const now = new Date().toISOString().slice(0, 10);
+  const issue = upcomingIssue || '--';
+
+  // 1. 生成6注单选
+  for (let i = 0; i < 6; i++) {
+    myPicksHistory.push({
+      id: Date.now() + i,
+      date: now,
+      issue: issue,
+      mode: 'single',
+      bets: 1,
+      cost: 2,
+      compound: false,
+      dantuo: false,
+      multiplier: 1,
+      front: randNums(1, 35, 5),
+      back: randNums(1, 12, 2),
+      _prizeChecked: false,
+      _autoGen: true
+    });
+  }
+
+  // 2. 生成1注复式：5个红号 + 6个蓝号
+  // 复式注数 = C(5,5) × C(6,2) = 1 × 15 = 15注，30元
+  const compoundRecord = {
+    id: Date.now() + 100,
+    date: now,
+    issue: issue,
+    mode: 'compound',
+    bets: 15,
+    cost: 30,
+    compound: true,
+    dantuo: false,
+    multiplier: 1,
+    front: randNums(1, 35, 5),
+    back: randNums(1, 12, 6),
+    _prizeChecked: false,
+    _autoGen: true
+  };
+  myPicksHistory.push(compoundRecord);
+
+  saveMyPicks();
+  renderMyPicks();
+  alert('已为你生成并保存：\n• 6注单选\n• 1注复式（5红+6蓝）\n\n请查看"我的选号"页面。');
+}
+
+// ==================== 启动 ====================
+init();
+
+// 检查URL参数，自动选号
+if (new URLSearchParams(window.location.search).get('autoselect') === '1') {
+  setTimeout(autoSelectForUser, 2500);
+}
+</script>
+</body>
+</html>
